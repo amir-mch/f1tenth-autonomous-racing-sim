@@ -1,0 +1,571 @@
+#VRML_SIM R2025a utf8
+# Model of a BMW X3 SUV for Autonomous Racing Simulation
+# Dimensions: Length: 4.71m, Width: 1.89m, Height: 1.67m, Wheelbase: 2.86m
+
+PROTO BmwX3 [
+  field SFVec3f    translation         0 0 0.38
+  field SFRotation rotation            0 0 1 0
+  field SFString   name                "BMW_X3"
+  field SFString   controller          "f1tenth_controller"
+  field SFColor    bodyColor           0.06 0.14 0.35    # Deep Tanzanite Blue Metallic
+]
+{
+  Robot {
+    translation IS translation
+    rotation IS rotation
+    name IS name
+    controller IS controller
+    children [
+      # ================= MAIN BODY STYLING =================
+      DEF BODY_POSE Pose {
+        translation 0 0 0.35
+        children [
+          # 1. Main Lower Body (Sleek aerodynamic SUV fuselage)
+          Shape {
+            appearance PBRAppearance {
+              baseColor IS bodyColor
+              roughness 0.2
+              metalness 0.85
+            }
+            geometry Box {
+              size 4.60 1.88 0.65
+            }
+          }
+          # 2. Cabin Greenhouse (Upper cabin & pillars)
+          Pose {
+            translation -0.30 0 0.58
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.1 0.1 0.12
+                  roughness 0.1
+                  metalness 0.9
+                }
+                geometry Box {
+                  size 2.50 1.60 0.55
+                }
+              }
+            ]
+          }
+          # 3. Windshield (Tinted glass)
+          Pose {
+            translation 0.95 0 0.52
+            rotation 0 1 0 0.52
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.05 0.1 0.15
+                  roughness 0.05
+                  metalness 0.95
+                  transparency 0.3
+                }
+                geometry Box {
+                  size 0.70 1.55 0.03
+                }
+              }
+            ]
+          }
+          # 4. Rear Window (Tinted glass)
+          Pose {
+            translation -1.55 0 0.55
+            rotation 0 1 0 -0.45
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.05 0.1 0.15
+                  roughness 0.05
+                  metalness 0.95
+                  transparency 0.3
+                }
+                geometry Box {
+                  size 0.60 1.50 0.03
+                }
+              }
+            ]
+          }
+          # 5. Front Hood Slanted Nose
+          Pose {
+            translation 1.55 0 0.18
+            rotation 0 1 0 0.12
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor IS bodyColor
+                  roughness 0.2
+                  metalness 0.85
+                }
+                geometry Box {
+                  size 1.50 1.82 0.32
+                }
+              }
+            ]
+          }
+          # 6. Iconic BMW Kidney Grilles (Left & Right Chrome + Black slats)
+          Pose {
+            translation 2.31 0.24 0.08
+            children [
+              # Chrome Surround
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.9 0.9 0.95
+                  roughness 0.1
+                  metalness 0.95
+                }
+                geometry Box {
+                  size 0.04 0.36 0.26
+                }
+              }
+              # Black Slats
+              Pose {
+                translation 0.01 0 0
+                children [
+                  Shape {
+                    appearance PBRAppearance {
+                      baseColor 0.02 0.02 0.02
+                      roughness 0.6
+                    }
+                    geometry Box {
+                      size 0.03 0.32 0.22
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+          Pose {
+            translation 2.31 -0.24 0.08
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.9 0.9 0.95
+                  roughness 0.1
+                  metalness 0.95
+                }
+                geometry Box {
+                  size 0.04 0.36 0.26
+                }
+              }
+              Pose {
+                translation 0.01 0 0
+                children [
+                  Shape {
+                    appearance PBRAppearance {
+                      baseColor 0.02 0.02 0.02
+                      roughness 0.6
+                    }
+                    geometry Box {
+                      size 0.03 0.32 0.22
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+          # 7. BMW Quad LED Headlights (Angel Eyes)
+          Pose {
+            translation 2.26 0.65 0.14
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.95 0.98 1.0
+                  emissiveColor 0.8 0.9 1.0
+                  roughness 0.1
+                }
+                geometry Box {
+                  size 0.12 0.40 0.14
+                }
+              }
+            ]
+          }
+          Pose {
+            translation 2.26 -0.65 0.14
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.95 0.98 1.0
+                  emissiveColor 0.8 0.9 1.0
+                  roughness 0.1
+                }
+                geometry Box {
+                  size 0.12 0.40 0.14
+                }
+              }
+            ]
+          }
+          # 8. Rear LED L-shaped Taillights (Red)
+          Pose {
+            translation -2.31 0.65 0.22
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.8 0.02 0.02
+                  emissiveColor 0.7 0.0 0.0
+                  roughness 0.2
+                }
+                geometry Box {
+                  size 0.05 0.42 0.14
+                }
+              }
+            ]
+          }
+          Pose {
+            translation -2.31 -0.65 0.22
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.8 0.02 0.02
+                  emissiveColor 0.7 0.0 0.0
+                  roughness 0.2
+                }
+                geometry Box {
+                  size 0.05 0.42 0.14
+                }
+              }
+            ]
+          }
+          # 9. Roof Rails (Silver)
+          Pose {
+            translation -0.30 0.72 0.88
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.85 0.85 0.88
+                  metalness 0.9
+                  roughness 0.2
+                }
+                geometry Box {
+                  size 2.20 0.04 0.04
+                }
+              }
+            ]
+          }
+          Pose {
+            translation -0.30 -0.72 0.88
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.85 0.85 0.88
+                  metalness 0.9
+                  roughness 0.2
+                }
+                geometry Box {
+                  size 2.20 0.04 0.04
+                }
+              }
+            ]
+          }
+          # 10. Side Mirrors
+          Pose {
+            translation 0.85 0.98 0.45
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor IS bodyColor
+                  metalness 0.85
+                  roughness 0.2
+                }
+                geometry Box {
+                  size 0.22 0.18 0.12
+                }
+              }
+            ]
+          }
+          Pose {
+            translation 0.85 -0.98 0.45
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor IS bodyColor
+                  metalness 0.85
+                  roughness 0.2
+                }
+                geometry Box {
+                  size 0.22 0.18 0.12
+                }
+              }
+            ]
+          }
+          # 11. Dual Exhaust Tips
+          Pose {
+            translation -2.31 0.45 -0.18
+            rotation 0 1 0 1.5708
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.9 0.9 0.95
+                  metalness 0.95
+                  roughness 0.1
+                }
+                geometry Cylinder {
+                  height 0.08
+                  radius 0.06
+                }
+              }
+            ]
+          }
+          Pose {
+            translation -2.31 -0.45 -0.18
+            rotation 0 1 0 1.5708
+            children [
+              Shape {
+                appearance PBRAppearance {
+                  baseColor 0.9 0.9 0.95
+                  metalness 0.95
+                  roughness 0.1
+                }
+                geometry Cylinder {
+                  height 0.08
+                  radius 0.06
+                }
+              }
+            ]
+          }
+        ]
+      }
+
+      # ================= SENSORS =================
+      # 1. High-Performance Racing LiDAR (Front Bumper)
+      Lidar {
+        translation 2.33 0 0.45
+        rotation 0 0 1 0
+        name "lidar"
+        horizontalResolution 1080
+        fieldOfView 4.71238898
+        minRange 0.2
+        maxRange 100.0
+        maxFrequency 40
+      }
+      # 2. Windshield Driving Camera
+      Camera {
+        translation 0.90 0 0.95
+        rotation 0 0 1 0
+        name "camera"
+        fieldOfView 1.2
+        width 640
+        height 480
+      }
+      # 3. State Sensors
+      GPS {
+        name "gps"
+      }
+      InertialUnit {
+        name "inertial_unit"
+      }
+      Gyro {
+        name "gyro"
+      }
+
+      # ================= WHEELS & STEERING =================
+      # Wheel geometry definition: R = 0.36m, W = 0.26m
+      # Front Left (Steering + Drive)
+      HingeJoint {
+        jointParameters HingeJointParameters {
+          axis 0 0 1
+          anchor 1.43 0.88 0
+        }
+        device [
+          RotationalMotor {
+            name "left_steer"
+            minPosition -0.5236
+            maxPosition 0.5236
+          }
+        ]
+        endPoint Solid {
+          translation 1.43 0.88 0
+          name "front_left_knuckle"
+          children [
+            HingeJoint {
+              jointParameters HingeJointParameters {
+                axis 0 1 0
+                anchor 0 0 0
+              }
+              device [
+                RotationalMotor {
+                  name "left_front_wheel"
+                }
+              ]
+              endPoint Solid {
+                name "front_left_wheel_solid"
+                children [
+                  DEF BMW_WHEEL_SHAPE Shape {
+                    appearance PBRAppearance {
+                      baseColor 0.1 0.1 0.1
+                      roughness 0.9
+                    }
+                    geometry Cylinder {
+                      height 0.26
+                      radius 0.36
+                    }
+                  }
+                  # Alloy Rim
+                  Shape {
+                    appearance PBRAppearance {
+                      baseColor 0.85 0.85 0.9
+                      metalness 0.9
+                      roughness 0.2
+                    }
+                    geometry Cylinder {
+                      height 0.27
+                      radius 0.24
+                    }
+                  }
+                ]
+                boundingObject USE BMW_WHEEL_SHAPE
+                physics Physics {
+                  mass 22.0
+                }
+              }
+            }
+          ]
+          boundingObject Box {
+            size 0.05 0.05 0.05
+          }
+          physics Physics {
+            mass 5.0
+          }
+        }
+      }
+      # Front Right (Steering + Drive)
+      HingeJoint {
+        jointParameters HingeJointParameters {
+          axis 0 0 1
+          anchor 1.43 -0.88 0
+        }
+        device [
+          RotationalMotor {
+            name "right_steer"
+            minPosition -0.5236
+            maxPosition 0.5236
+          }
+        ]
+        endPoint Solid {
+          translation 1.43 -0.88 0
+          name "front_right_knuckle"
+          children [
+            HingeJoint {
+              jointParameters HingeJointParameters {
+                axis 0 1 0
+                anchor 0 0 0
+              }
+              device [
+                RotationalMotor {
+                  name "right_front_wheel"
+                }
+              ]
+              endPoint Solid {
+                name "front_right_wheel_solid"
+                children [
+                  USE BMW_WHEEL_SHAPE
+                  Shape {
+                    appearance PBRAppearance {
+                      baseColor 0.85 0.85 0.9
+                      metalness 0.9
+                      roughness 0.2
+                    }
+                    geometry Cylinder {
+                      height 0.27
+                      radius 0.24
+                    }
+                  }
+                ]
+                boundingObject USE BMW_WHEEL_SHAPE
+                physics Physics {
+                  mass 22.0
+                }
+              }
+            }
+          ]
+          boundingObject Box {
+            size 0.05 0.05 0.05
+          }
+          physics Physics {
+            mass 5.0
+          }
+        }
+      }
+      # Rear Left (Drive)
+      HingeJoint {
+        jointParameters HingeJointParameters {
+          axis 0 1 0
+          anchor -1.43 0.88 0
+        }
+        device [
+          RotationalMotor {
+            name "left_rear_wheel"
+          }
+        ]
+        endPoint Solid {
+          translation -1.43 0.88 0
+          name "rear_left_wheel_solid"
+          children [
+            USE BMW_WHEEL_SHAPE
+            Shape {
+              appearance PBRAppearance {
+                baseColor 0.85 0.85 0.9
+                metalness 0.9
+                roughness 0.2
+              }
+              geometry Cylinder {
+                height 0.27
+                radius 0.24
+              }
+            }
+          ]
+          boundingObject USE BMW_WHEEL_SHAPE
+          physics Physics {
+            mass 22.0
+          }
+        }
+      }
+      # Rear Right (Drive)
+      HingeJoint {
+        jointParameters HingeJointParameters {
+          axis 0 1 0
+          anchor -1.43 -0.88 0
+        }
+        device [
+          RotationalMotor {
+            name "right_rear_wheel"
+          }
+        ]
+        endPoint Solid {
+          translation -1.43 -0.88 0
+          name "rear_right_wheel_solid"
+          children [
+            USE BMW_WHEEL_SHAPE
+            Shape {
+              appearance PBRAppearance {
+                baseColor 0.85 0.85 0.9
+                metalness 0.9
+                roughness 0.2
+              }
+              geometry Cylinder {
+                height 0.27
+                radius 0.24
+              }
+            }
+          ]
+          boundingObject USE BMW_WHEEL_SHAPE
+          physics Physics {
+            mass 22.0
+          }
+        }
+      }
+    ]
+    # Overall Collision Bounding Box
+    boundingObject Pose {
+      translation 0 0 0.35
+      children [
+        Box {
+          size 4.65 1.90 0.85
+        }
+      ]
+    }
+    physics Physics {
+      mass 1850.0
+      centerOfMass [
+        0 0 -0.05
+      ]
+    }
+  }
+}

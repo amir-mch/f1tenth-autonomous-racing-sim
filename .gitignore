@@ -1,0 +1,19 @@
+# ROS 2 2D Simulator build artifacts
+sim_2d/build/
+sim_2d/install/
+sim_2d/log/
+
+# Python caches
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Legacy archive & zip backups
+archive_legacy/
+backups/
+
+# OS / Editor files
+.DS_Store
+*.swp
+*~
+.vscode/
