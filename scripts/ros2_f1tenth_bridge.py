@@ -112,7 +112,7 @@ class F1TenthRos2Bridge(Node):
                 self.publish_odom(msg.get('x', 0.0), msg.get('y', 0.0), msg.get('speed', 0.0))
                 scan = msg.get('scan', [])
                 if scan:
-                    self.publish_scan(scan)
+                    self.publish_scan(scan, msg.get('fov'))
         except (BlockingIOError, socket.error):
             pass
         except Exception:
@@ -187,14 +187,14 @@ class F1TenthRos2Bridge(Node):
         img_msg.data = bgr_bytes
         self.camera_pub.publish(img_msg)
 
-    def publish_scan(self, ranges):
+    def publish_scan(self, ranges, fov=None):
         scan_msg = LaserScan()
         scan_msg.header.stamp = self.get_clock().now().to_msg()
         scan_msg.header.frame_id = 'bmw_x3/base_link'
-        fov = math.radians(270.0)
-        scan_msg.angle_min = -fov / 2.0
-        scan_msg.angle_max = fov / 2.0
-        scan_msg.angle_increment = fov / max(len(ranges) - 1, 1)
+        fov_rad = float(fov) if fov is not None else math.radians(270.0)
+        scan_msg.angle_min = -fov_rad / 2.0
+        scan_msg.angle_max = fov_rad / 2.0
+        scan_msg.angle_increment = fov_rad / max(len(ranges) - 1, 1)
         scan_msg.range_min = 0.2
         scan_msg.range_max = 30.0
         scan_msg.ranges = [float(r) for r in ranges]

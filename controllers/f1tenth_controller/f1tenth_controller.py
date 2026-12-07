@@ -262,6 +262,7 @@ class RosBridgeNode:
 
         self.latest_vision_data = None
         self.last_vision_time = 0.0
+        self._tx_warned = False
 
     def controller_callback(self, msg):
         self.cmd_speed = float(msg.drive.speed) * 3.6
@@ -358,6 +359,7 @@ class SocketBridge:
 
         self.latest_vision_data = None
         self.last_vision_time = 0.0
+        self._tx_warned = False
 
     def poll_commands(self):
         try:
@@ -378,19 +380,24 @@ class SocketBridge:
         except Exception:
             pass
 
-    def send_telemetry(self, x, y, speed_kmh, yaw, ranges):
+    def send_telemetry(self, x, y, speed_kmh, yaw, ranges, fov=None):
         try:
             sub_ranges = [round(float(r), 2) for r in ranges]
-            payload = json.dumps({
+            payload_dict = {
                 'x': round(x, 2),
                 'y': round(y, 2),
                 'speed': round(speed_kmh, 1),
                 'yaw': round(yaw, 3),
                 'scan': sub_ranges
-            }).encode('utf-8')
+            }
+            if fov is not None:
+                payload_dict['fov'] = round(float(fov), 6)
+            payload = json.dumps(payload_dict).encode('utf-8')
             self.tx_sock.sendto(payload, self.out_addr)
-        except Exception:
-            pass
+        except Exception as e:
+            if not self._tx_warned:
+                print(f"[IPC WARNING] Failed to send telemetry UDP packet: {e}", flush=True)
+                self._tx_warned = True
 
     def send_camera_frame(self, width, height, bgra_bytes):
         now = time.time()
@@ -492,7 +499,15 @@ def main():
         raw_speed_kmh = driver.getCurrentSpeed()
         current_speed_kmh = 0.0 if (math.isnan(raw_speed_kmh) or math.isinf(raw_speed_kmh)) else float(raw_speed_kmh)
 
-        raw_lidar = lidar.getRangeImage()
+        try:
+            num_layers = lidar.getNumberOfLayers()
+        except Exception:
+            num_layers = 1
+
+        if num_layers > 1:
+            raw_lidar = lidar.getLayerRangeImage(num_layers // 2) or []
+        else:
+            raw_lidar = lidar.getRangeImage() or []
         sanitized_ranges = sanitize_and_process_lidar(raw_lidar)
         lidar_fov = lidar.getFov()
 
@@ -514,7 +529,7 @@ def main():
         else:
             socket_bridge.poll_commands()
             if tick_count % 2 == 0:
-                socket_bridge.send_telemetry(car_x, car_y, current_speed_kmh, car_yaw, sanitized_ranges)
+                socket_bridge.send_telemetry(car_x, car_y, current_speed_kmh, car_yaw, sanitized_ranges, lidar_fov)
             if camera and tick_count % 10 == 0:
                 img_data = camera.getImage()
                 if img_data:

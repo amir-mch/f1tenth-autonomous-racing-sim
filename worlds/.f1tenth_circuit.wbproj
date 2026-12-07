@@ -7,5 +7,5 @@ centralWidgetVisible: 1
 orthographicViewHeight: 1
 textFiles: -1
 consoles: Console:All:All
-renderingDevicePerspectives: BMW_X5:camera;1;0.451852;0;0
+renderingDevicePerspectives: BMW_X5:camera;1;1;0;0
 renderingDevicePerspectives: BMW_X5:minimap;1;0.3134;0;0.886551
