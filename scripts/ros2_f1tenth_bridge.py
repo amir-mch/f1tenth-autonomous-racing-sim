@@ -1,31 +1,51 @@
 #!/usr/bin/env python3
 """
-ROS 2 Jazzy Bridge Node for Webots F1TENTH Simulator.
-Bridges between ROS 2 topics (/drive, /scan, /odom) and the Webots simulation loop.
+ROS 2 Jazzy Passive Bridge Node for F1TENTH Simulator.
+
+Subscribers (2 only):
+  - /controller (ackermann_msgs/msg/AckermannDriveStamped)
+  - /vision     (std_msgs/msg/String, JSON)
+
+Publishers (raw sensor streams):
+  - /scan             (sensor_msgs/msg/LaserScan)
+  - /odom             (nav_msgs/msg/Odometry)
+  - /camera/image_raw (sensor_msgs/msg/Image, bgr8)
 """
 
-import sys
-import os
 import json
-import socket
 import math
+import socket
+import struct
+import threading
+import numpy as np
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import LaserScan
+from std_msgs.msg import String
+from sensor_msgs.msg import LaserScan, Image
 from nav_msgs.msg import Odometry
 from ackermann_msgs.msg import AckermannDriveStamped
 
+
 class F1TenthRos2Bridge(Node):
     def __init__(self):
-        super().__init__('f1tenth_webots_bridge')
+        super().__init__('f1tenth_simulator_bridge')
 
-        # ROS 2 Publishers & Subscribers
+        # 3 Raw Sensor Publishers
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
-        self.drive_sub = self.create_subscription(
+        self.camera_pub = self.create_publisher(Image, '/camera/image_raw', 10)
+
+        # Exactly 2 Subscribers: /controller and /vision
+        self.controller_sub = self.create_subscription(
             AckermannDriveStamped,
-            '/drive',
-            self.drive_callback,
+            '/controller',
+            self.controller_callback,
+            10
+        )
+        self.vision_sub = self.create_subscription(
+            String,
+            '/vision',
+            self.vision_callback,
             10
         )
 
@@ -48,14 +68,37 @@ class F1TenthRos2Bridge(Node):
         except Exception as e:
             self.get_logger().warn(f'Could not bind telemetry socket: {e}')
 
-        # 50 Hz timer to poll telemetry from Webots and publish ROS 2 messages
+        # 50 Hz timer to poll LiDAR & Odometry telemetry from Webots
         self.timer = self.create_timer(0.02, self.poll_telemetry)
-        self.get_logger().info('F1TENTH ROS 2 Jazzy Bridge Node online.')
 
-    def drive_callback(self, msg: AckermannDriveStamped):
+        # Background TCP server for raw camera frames (127.0.0.1:9092)
+        self._stop_event = threading.Event()
+        self._cam_thread = threading.Thread(target=self._camera_tcp_server, daemon=True)
+        self._cam_thread.start()
+
+        self.get_logger().info(
+            'F1TENTH Simulator Bridge online | Subscribers: [/controller, /vision] | '
+            'Publishers: [/scan, /odom, /camera/image_raw]'
+        )
+
+    def controller_callback(self, msg: AckermannDriveStamped):
         speed_kmh = float(msg.drive.speed) * 3.6
         steer_rad = float(msg.drive.steering_angle)
-        payload = json.dumps({'speed': speed_kmh, 'steer': steer_rad}).encode('utf-8')
+        payload = json.dumps({
+            'type': 'controller',
+            'speed': speed_kmh,
+            'steer': steer_rad
+        }).encode('utf-8')
+        try:
+            self.cmd_sock.sendto(payload, self.webots_cmd_addr)
+        except Exception:
+            pass
+
+    def vision_callback(self, msg: String):
+        payload = json.dumps({
+            'type': 'vision',
+            'data': msg.data
+        }).encode('utf-8')
         try:
             self.cmd_sock.sendto(payload, self.webots_cmd_addr)
         except Exception:
@@ -64,7 +107,6 @@ class F1TenthRos2Bridge(Node):
     def poll_telemetry(self):
         try:
             while True:
-                # 65536 bytes buffer for full 1080-beam LiDAR scans
                 data, _ = self.telemetry_sock.recvfrom(65536)
                 msg = json.loads(data.decode('utf-8'))
                 self.publish_odom(msg.get('x', 0.0), msg.get('y', 0.0), msg.get('speed', 0.0))
@@ -73,6 +115,77 @@ class F1TenthRos2Bridge(Node):
                     self.publish_scan(scan)
         except (BlockingIOError, socket.error):
             pass
+        except Exception:
+            pass
+
+    def _recv_exact(self, conn, nbytes):
+        buf = bytearray()
+        while len(buf) < nbytes and not self._stop_event.is_set():
+            chunk = conn.recv(nbytes - len(buf))
+            if not chunk:
+                return None
+            buf.extend(chunk)
+        return bytes(buf) if len(buf) == nbytes else None
+
+    def _camera_tcp_server(self):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            srv.bind(('127.0.0.1', 9092))
+            srv.listen(2)
+            srv.settimeout(0.5)
+        except Exception as e:
+            self.get_logger().warn(f'Could not bind camera TCP server: {e}')
+            return
+
+        while not self._stop_event.is_set():
+            try:
+                conn, _ = srv.accept()
+            except socket.timeout:
+                continue
+            except Exception:
+                break
+
+            with conn:
+                conn.settimeout(2.0)
+                while not self._stop_event.is_set():
+                    try:
+                        hdr = self._recv_exact(conn, 12)
+                        if not hdr:
+                            break
+                        width, height, payload_len = struct.unpack('!III', hdr)
+                        if payload_len == 0 or payload_len > 16 * 1024 * 1024:
+                            break
+                        raw = self._recv_exact(conn, payload_len)
+                        if not raw:
+                            break
+                        self.publish_camera_frame(width, height, raw)
+                    except socket.timeout:
+                        continue
+                    except Exception:
+                        break
+        try:
+            srv.close()
+        except Exception:
+            pass
+
+    def publish_camera_frame(self, width, height, bgra_bytes):
+        expected = width * height * 4
+        if len(bgra_bytes) != expected:
+            return
+        frame = np.frombuffer(bgra_bytes, dtype=np.uint8).reshape((height, width, 4))
+        bgr_bytes = frame[:, :, :3].tobytes()
+
+        img_msg = Image()
+        img_msg.header.stamp = self.get_clock().now().to_msg()
+        img_msg.header.frame_id = 'bmw_x3/camera_link'
+        img_msg.height = int(height)
+        img_msg.width = int(width)
+        img_msg.encoding = 'bgr8'
+        img_msg.is_bigendian = 0
+        img_msg.step = int(width) * 3
+        img_msg.data = bgr_bytes
+        self.camera_pub.publish(img_msg)
 
     def publish_scan(self, ranges):
         scan_msg = LaserScan()
@@ -98,6 +211,11 @@ class F1TenthRos2Bridge(Node):
         odom_msg.twist.twist.linear.x = float(speed_kmh / 3.6)
         self.odom_pub.publish(odom_msg)
 
+    def destroy_node(self):
+        self._stop_event.set()
+        super().destroy_node()
+
+
 def main(args=None):
     rclpy.init(args=args)
     bridge = F1TenthRos2Bridge()
@@ -108,6 +226,7 @@ def main(args=None):
     finally:
         bridge.destroy_node()
         rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()

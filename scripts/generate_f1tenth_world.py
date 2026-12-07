@@ -1124,9 +1124,9 @@ BmwX5 {{
       translation 0.72 0 -0.05
       rotation 0 -1 0 -0.10
       name "camera"
-      fieldOfView 1.2
-      width 640
-      height 480
+      fieldOfView 2.4435
+      width 940
+      height 540
       children [
         Pose {{
           translation -0.04 0 0

@@ -23,6 +23,7 @@
 import rclpy
 from rclpy.node import Node
 
+from std_msgs.msg import String
 from sensor_msgs.msg import LaserScan
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import PoseStamped
@@ -163,16 +164,17 @@ class GymBridge(Node):
             self.opp_ego_odom_pub = self.create_publisher(Odometry, opp_ego_odom_topic, 10)
             self.opp_drive_published = False
 
-        # subscribers
+        # subscribers (passive 2-topic interface: /controller and /vision)
+        self.latest_vision_msg = None
         self.ego_drive_sub = self.create_subscription(
             AckermannDriveStamped,
             ego_drive_topic,
             self.drive_callback,
             10)
-        self.ego_reset_sub = self.create_subscription(
-            PoseWithCovarianceStamped,
-            '/initialpose',
-            self.ego_reset_callback,
+        self.vision_sub = self.create_subscription(
+            String,
+            '/vision',
+            self.vision_callback,
             10)
         if num_agents == 2:
             self.opp_drive_sub = self.create_subscription(
@@ -193,6 +195,9 @@ class GymBridge(Node):
                 self.teleop_callback,
                 10)
 
+
+    def vision_callback(self, msg):
+        self.latest_vision_msg = msg.data
 
     def drive_callback(self, drive_msg):
         self.ego_requested_speed = drive_msg.drive.speed

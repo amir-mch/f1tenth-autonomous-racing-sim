@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# F1TENTH Unified Autonomous & Manual Racing Simulation Launcher (3D + 2D)
-# Simulators:
-#   - 3D: Webots R2025a + ROS 2 Jazzy (ArakUT Grand Prix & Red Bull Ring)
-#   - 2D: F1TENTH Gym ROS 2 + RViz2 (All maps in maps/, tracks/, sim_2d/)
+# F1TENTH Passive Subscriber Simulation Launcher (3D Webots + 2D Gym ROS 2)
+#
+# Subscribers (2 only):
+#   - /controller  (ackermann_msgs/msg/AckermannDriveStamped)
+#   - /vision      (std_msgs/msg/String, JSON)
+#
+# Publishers (raw sensors):
+#   - /scan             (sensor_msgs/msg/LaserScan)
+#   - /odom             (nav_msgs/msg/Odometry)
+#   - /camera/image_raw (sensor_msgs/msg/Image, 3D Webots)
 # ==============================================================================
 
 set -e
@@ -26,12 +32,12 @@ SIM2D_CONFIG="$WORKSPACE_DIR/sim_2d/src/f1tenth_gym_ros/config/sim.yaml"
 
 print_usage() {
     echo "======================================================================"
-    echo "🏎️  F1TENTH UNIFIED RACING SIMULATION LAUNCHER (3D Webots + 2D Gym)"
+    echo "🏎️  F1TENTH PASSIVE SUBSCRIBER SIMULATOR (3D Webots + 2D Gym ROS 2)"
     echo "======================================================================"
     echo " 3D Webots Options:"
-    echo "   ./run_simulation.sh                  -> 3D ArakUT Circuit (STANDBY)"
-    echo "   ./run_simulation.sh --3d             -> 3D ArakUT Circuit (STANDBY)"
-    echo "   ./run_simulation.sh --redbull        -> 3D Red Bull Ring (STANDBY)"
+    echo "   ./run_simulation.sh                  -> 3D ArakUT Circuit (Waiting)"
+    echo "   ./run_simulation.sh --3d             -> 3D ArakUT Circuit (Waiting)"
+    echo "   ./run_simulation.sh --redbull        -> 3D Red Bull Ring (Waiting)"
     echo ""
     echo " 2D Gym ROS 2 Options:"
     echo "   ./run_simulation.sh --2d [map_name]  -> 2D Simulator in RViz2"
@@ -40,11 +46,9 @@ print_usage() {
     echo "       levine_blocked, levine_lobby, mtl, porto, stata_basement,"
     echo "       torino, Spielberg_map"
     echo ""
-    echo " Controls inside Webots 3D:"
-    echo "   [M] / [1,2,3]         -> Mode Select (1: STANDBY, 2: MANUAL, 3: SCRIPT)"
-    echo "   [W/A/S/D] or Arrows   -> Manual Drive / Steer"
-    echo "   [Space]               -> Emergency Stop / Lock Brakes"
-    echo "   [P]                   -> Toggle Built-in AI Pilot"
+    echo " ROS 2 Passive Subscriber Interface:"
+    echo "   Subscribers (2): /controller (AckermannDriveStamped), /vision (String)"
+    echo "   Publishers  (3): /scan (LaserScan), /odom (Odometry), /camera/image_raw (Image)"
     echo "======================================================================"
 }
 
@@ -127,14 +131,15 @@ echo " ROS 2 Distro: ${ROS_DISTRO:-jazzy}"
 # Clean up all child background jobs on exit
 cleanup() {
     echo ""
-    echo "Stopping background bridge and agent processes..."
+    echo "Stopping background ROS 2 bridge..."
     kill $(jobs -p) 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
 # Start ROS 2 Jazzy bridge in background if ROS 2 is available
 if command -v ros2 &> /dev/null && [ -f "$BRIDGE_SCRIPT" ]; then
-    echo "📡 Starting ROS 2 Jazzy Bridge in background (/scan, /odom, /drive)..."
+    export F1TENTH_USE_EXTERNAL_BRIDGE=1
+    echo "📡 Starting ROS 2 Jazzy Bridge (/controller, /vision <- | -> /scan, /odom, /camera/image_raw)..."
     python3 "$BRIDGE_SCRIPT" &
 fi
 

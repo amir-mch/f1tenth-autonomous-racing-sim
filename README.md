@@ -20,12 +20,10 @@ A unified, modular autonomous racing simulation platform combining **3D physics-
 - **BMW X5 Sensor & Control Suite (`controllers/f1tenth_controller/f1tenth_controller.py`)**:
   - **Velodyne Puck LiDAR** (1080 beams, 270° FOV, up to 30 m range) + **RGB Camera** (640×480) + **GPS**, **Gyro**, and **InertialUnit**.
   - **Real-time On-Screen Mini-Map HUD** (260×150 translucent overlay showing live vehicle position, heading, speed, and active mode).
-  - **Safe `STANDBY` Startup**: Vehicle initializes parked with brakes locked (`0 km/h`).
-  - **Multi-Mode Operation**:
-    - `STANDBY`: Stationary safe idle.
-    - `MANUAL`: Keyboard (`W/A/S/D` or Arrow keys) and Gamepad/Joystick support.
-    - `AUTONOMOUS`: External control via ROS 2 Jazzy (`/drive` topic) bridged through `scripts/ros2_f1tenth_bridge.py`.
-    - `PILOT`: Built-in autonomous racing mode combining a **6-state FSM**, **Disparity Extender Follow-The-Gap**, and **Camera road-centroid fusion**.
+  - **Passive Subscriber Architecture**:
+    - Vehicle initializes parked with brakes locked (`0 km/h`) and performs **zero internal AI/manual processing**.
+    - Subscribes strictly to `/controller` (`AckermannDriveStamped`) and `/vision` (`std_msgs/String`).
+    - Publishes raw sensor streams (`/scan`, `/odom`, `/camera/image_raw`) for external nodes.
 
 ### 2. 2D F1TENTH Gym ROS 2 Simulation (`sim_2d/`)
 - Integrated `f1tenth_gym_ros` colcon workspace with **RViz2** visualization.
@@ -127,30 +125,23 @@ Run `./run_simulation.sh --help` to list all options and available 2D maps.
 
 ---
 
-## In-Simulator Controls (Webots 3D)
+## Passive Subscriber Behavior (Webots 3D)
 
-| Input | Action |
-| :--- | :--- |
-| `M` | Cycle mode (`STANDBY` ↔ `MANUAL` ↔ `AUTONOMOUS`) |
-| `1` / `2` / `3` | Direct mode select (`1`: STANDBY, `2`: MANUAL, `3`: AUTONOMOUS) |
-| `W` / `Up` | Accelerate (auto-engages `MANUAL` mode) |
-| `S` / `Down` | Brake / Reverse when stopped |
-| `A` / `Left`, `D` / `Right` | Steer left / right (with smooth auto-centering) |
-| `Space` | Emergency stop & lock brakes (`STANDBY`) |
-| `P` | Toggle built-in AI `PILOT` mode |
-| Gamepad / Joystick | Analog steering & throttle + button mode toggle |
+The simulator starts parked with brakes locked and waits passively as a ROS 2 subscriber. It performs no autonomous driving or manual keyboard/gamepad control on its own — the vehicle moves only while receiving active `AckermannDriveStamped` commands on `/controller` (and automatically locks brakes if no command arrives within `1.0 s`).
 
 ---
 
 ## ROS 2 Interface
 
-When running the Webots 3D simulator, `scripts/ros2_f1tenth_bridge.py` exposes standard ROS 2 Jazzy topics (matching `f1tenth_gym_ros` conventions):
+Both the 3D Webots bridge (`scripts/ros2_f1tenth_bridge.py`) and the 2D `sim_2d` simulator subscribe **only** to `/controller` and `/vision`, while publishing raw sensor streams:
 
 | Topic | Message Type | Direction | Description |
 | :--- | :--- | :--- | :--- |
+| `/controller` | `ackermann_msgs/msg/AckermannDriveStamped` | Subscribed | Target speed (m/s) and steering angle (rad) |
+| `/vision` | `std_msgs/msg/String` | Subscribed | JSON vision status / metadata payload |
 | `/scan` | `sensor_msgs/msg/LaserScan` | Published | 1080-beam 2D LiDAR scan (270° FOV) |
 | `/odom` | `nav_msgs/msg/Odometry` | Published | Vehicle position and linear velocity |
-| `/drive` | `ackermann_msgs/msg/AckermannDriveStamped` | Subscribed | Target speed (m/s) and steering angle (rad) |
+| `/camera/image_raw` | `sensor_msgs/msg/Image` | Published | Raw RGB camera frames (`bgr8`, 3D Webots) |
 
 ---
 
