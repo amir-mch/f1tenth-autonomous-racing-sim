@@ -1,0 +1,7 @@
+image: slam_map_1797527960.pgm
+mode: trinary
+resolution: 0.150000
+origin: [-234.574124, -76.390936, 0.0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.25

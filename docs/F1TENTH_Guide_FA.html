@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>راهنمای کامل صفر تا صد شبیه‌ساز F1TENTH (3D Webots + 2D Gym + موبایل + SLAM)</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #0f172a;
+    --border: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Vazirmatn", "IRANSans", "Tahoma", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.85;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: 100vh;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    background: var(--panel-2);
+    border-left: 1px solid var(--border);
+    padding: 20px 16px;
+  }
+  .sidebar h2 {
+    font-size: 16px;
+    color: var(--cyan);
+    margin: 0 0 14px 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-link {
+    display: block;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    margin-bottom: 4px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-link:hover {
+    background: #1e293b;
+    color: var(--text);
+  }
+  .main {
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+  }
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+    border: 1px solid #1d4ed8;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+  .hero h1 {
+    margin: 0 0 8px 0;
+    font-size: 24px;
+    color: #fff;
+  }
+  .hero p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 15px;
+  }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin-bottom: 22px;
+  }
+  h2.sec-title {
+    margin: 0 0 14px 0;
+    font-size: 20px;
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  h3 {
+    margin: 18px 0 8px 0;
+    font-size: 16px;
+    color: #e2e8f0;
+  }
+  p, li { font-size: 14.5px; color: #cbd5e1; }
+  ul, ol { padding-right: 22px; }
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(56,189,248,0.16);
+    color: var(--cyan);
+  }
+  .callout {
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 12px 0;
+    font-size: 14px;
+  }
+  .callout.info { background: rgba(56,189,248,0.1); border-right: 4px solid var(--cyan); }
+  .callout.warn { background: rgba(245,158,11,0.12); border-right: 4px solid var(--amber); }
+  .callout.danger { background: rgba(239,68,68,0.12); border-right: 4px solid var(--red); }
+  .callout.ok { background: rgba(16,185,129,0.12); border-right: 4px solid var(--green); }
+  .code-box {
+    position: relative;
+    background: #020617;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    margin: 10px 0 16px 0;
+    overflow: hidden;
+    direction: ltr;
+    text-align: left;
+  }
+  .code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0f172a;
+    border-bottom: 1px solid #1e293b;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    direction: rtl;
+  }
+  .copy-btn {
+    background: #1e293b;
+    color: var(--cyan);
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .copy-btn:hover { background: #334155; }
+  pre {
+    margin: 0;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+  code.inline {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12.5px;
+    color: #7dd3fc;
+    direction: ltr;
+    display: inline-block;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13.5px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    text-align: right;
+  }
+  th { background: #0f172a; color: var(--cyan); }
+  tr:nth-child(even) { background: rgba(15,23,42,0.5); }
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 16px 0;
+    direction: ltr;
+  }
+  .flow-box {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 14px;
+    text-align: center;
+    min-width: 145px;
+  }
+  .flow-box strong { display: block; color: var(--cyan); font-size: 13px; }
+  .flow-box span { font-size: 12px; color: var(--muted); }
+  .flow-arrow { color: var(--green); font-weight: 800; font-size: 18px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; border-left: none; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <h2>فهرست آموزش صفر تا صد</h2>
+    <a class="nav-link" href="#sec-intro">۱. اصلاً این پروژه چیه؟</a>
+    <a class="nav-link" href="#sec-install">۲. نصب از صفر مطلق (Ubuntu 24.04)</a>
+    <a class="nav-link" href="#sec-files">۳. هر پوشه و فایل چه کاری می‌کنه؟</a>
+    <a class="nav-link" href="#sec-launch">۴. روشن کردن شبیه‌ساز (منوی ۱ تا ۹)</a>
+    <a class="nav-link" href="#sec-mobile">۵. رانندگی با گوشی موبایل</a>
+    <a class="nav-link" href="#sec-slam">۶. نقشه‌برداری (SLAM) و ذخیره نقشه</a>
+    <a class="nav-link" href="#sec-code">۷. نوشتن کد خودران (ROS 2)</a>
+    <a class="nav-link" href="#sec-fix">۸. اگر خراب شد یا گیر کردی</a>
+  </aside>
+
+  <main class="main">
+    <div class="hero">
+      <h1>راهنمای صفر تا صد شبیه‌ساز مسابقه خودران F1TENTH</h1>
+      <p>این صفحه طوری نوشته شده که حتی اگر تا امروز نه اوبونتو دیدی، نه ROS 2 و نه Webots، خط‌به‌خط دستورها رو کپی کنی، شبیه‌ساز رو بالا بیاری، با گوشی رانندگی کنی، نقشه بگیری و کد خودران تیم رو روش تست کنی.</p>
+    </div>
+
+    <!-- SECTION 1 -->
+    <section id="sec-intro">
+      <h2 class="sec-title"><span class="badge">بخش ۱</span> اصلاً این پروژه چیه و چطوری کار می‌کنه؟</h2>
+      <p>ما یک محیط تست ماشین خودران داریم که <strong>دو تا شبیه‌ساز</strong> داخلشه:</p>
+      <ul>
+        <li><strong>شبیه‌ساز 3D (Webots):</strong> ماشین واقعی سه‌بعدی (BMW X5 با لیدار سقفی Velodyne و دوربین) توی پیست ۱.۵۵ کیلومتری دانشگاه صنعتی اراک یا ردبول رینگ.</li>
+        <li><strong>شبیه‌ساز 2D (f1tenth_gym_ros + RViz2):</strong> سبک، فوق‌سریع و مخصوص تست سریع الگوریتم‌ها روی ۱۱ تا نقشه آماده.</li>
+      </ul>
+      <div class="callout info">
+        <strong>مهم‌ترین قانون این شبیه‌ساز (Passive Subscriber):</strong><br>
+        ماشین خودش به خودی خود <strong>هیچ حرکتی نمی‌کنه!</strong> ترمزها قفله و منتظر می‌مونه تا یا <strong>گوشی موبایل</strong> بهش فرمان بده یا <strong>اسکریپت خودران تیم</strong>.
+      </div>
+      <div class="flow">
+        <div class="flow-box"><strong>Mobile / Team Script</strong><span>Publishes /controller</span></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-box"><strong>Simulator (2D or 3D)</strong><span>Moves car &amp; reads sensors</span></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-box"><strong>Sensors Output</strong><span>/scan, /odom, /camera</span></div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-box"><strong>SLAM &amp; RViz2</strong><span>Builds live /map</span></div>
+      </div>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="sec-install">
+      <h2 class="sec-title"><span class="badge">بخش ۲</span> نصب از صفر مطلق (روی Ubuntu 24.04)</h2>
+      <p>اگر سیستم خام هست، دقیقاً همین ۵ مرحله رو به ترتیب توی ترمینال (<code class="inline">Ctrl+Alt+T</code>) کپی و اجرا کن:</p>
+
+      <h3>قدم ۲.۱ — نصب ابزارهای پایه</h3>
+      <div class="code-box">
+        <div class="code-header"><span>ترمینال</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>sudo apt update && sudo apt install -y git curl python3-pip python3-venv</pre>
+      </div>
+
+      <h3>قدم ۲.۲ — نصب Webots R2025a (شبیه‌ساز سه‌بعدی)</h3>
+      <div class="code-box">
+        <div class="code-header"><span>نصب Webots از Snap</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>sudo snap install webots --classic
+webots --version</pre>
+      </div>
+
+      <h3>قدم ۲.۳ — نصب ROS 2 Jazzy و پکیج‌های SLAM و RViz2</h3>
+      <div class="callout warn">
+        اگر قبلاً ROS 2 Jazzy روی سیستمت نصبه، فقط دستور دوم (<code class="inline">sudo apt install ...</code> پکیج‌های پروژه) رو بزن.
+      </div>
+      <div class="code-box">
+        <div class="code-header"><span>نصب ROS 2 Jazzy + SLAM Toolbox + Nav2 Map Server</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>sudo apt install -y software-properties-common
+sudo add-apt-repository universe -y
+sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -o /usr/share/keyrings/ros-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" | sudo tee /etc/apt/sources.list.d/ros2.list > /dev/null
+
+sudo apt update
+sudo apt install -y ros-jazzy-desktop ros-dev-tools \
+  ros-jazzy-ackermann-msgs \
+  ros-jazzy-slam-toolbox \
+  ros-jazzy-nav2-map-server \
+  ros-jazzy-nav2-lifecycle-manager \
+  ros-jazzy-robot-state-publisher \
+  ros-jazzy-tf2-ros \
+  ros-jazzy-xacro
+
+echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
+source /opt/ros/jazzy/setup.bash</pre>
+      </div>
+
+      <h3>قدم ۲.۴ — دانلود سورس شبیه‌ساز 2D و پروژه اصلی F1-10</h3>
+      <div class="code-box">
+        <div class="code-header"><span>کلون مخازن و نصب کتابخانه‌های پایتون</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>cd ~
+git clone https://github.com/f1tenth/f1tenth_gym.git
+pip3 install --break-system-packages -e ~/f1tenth_gym
+
+git clone https://github.com/amir-mch/f1tenth-autonomous-racing-sim.git ~/F1-10
+pip3 install --break-system-packages fastapi uvicorn websockets numpy scipy pillow pyyaml transforms3d opencv-python</pre>
+      </div>
+
+      <h3>قدم ۲.۵ — بیلد کردن ورک‌اسپیس 2D (فقط یک بار لازمه)</h3>
+      <div class="code-box">
+        <div class="code-header"><span>بیلد ROS 2 (colcon build)</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>source /opt/ros/jazzy/setup.bash
+cd ~/F1-10/sim_2d
+colcon build --symlink-install
+source install/setup.bash</pre>
+      </div>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="sec-files">
+      <h2 class="sec-title"><span class="badge">بخش ۳</span> هر پوشه و فایل دقیقاً چیکار می‌کنه؟</h2>
+      <table>
+        <thead>
+          <tr><th>مسیر فایل / پوشه</th><th>وظیفه (به زبان ساده)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code class="inline">run_simulation.sh</code></td><td><strong>کلید اصلی روشن کردن همه چیز!</strong> منوی ۱ تا ۹ داره و GPU رو هم خودکار فعال می‌کنه.</td></tr>
+          <tr><td><code class="inline">worlds/f1tenth_circuit.wbt</code></td><td>پیست سه‌بعدی ۱.۵۵ کیلومتری دانشگاه صنعتی اراک (عرض ۶ متر، دیوار ۳ متری).</td></tr>
+          <tr><td><code class="inline">worlds/redbull_ring.wbt</code></td><td>پیست سه‌بعدی ردبول رینگ.</td></tr>
+          <tr><td><code class="inline">controllers/f1tenth_controller/</code></td><td>مغز خودرو داخل Webots؛ سنسور می‌خونه و فقط از <code class="inline">/controller</code> فرمان می‌گیره.</td></tr>
+          <tr><td><code class="inline">scripts/ros2_f1tenth_bridge.py</code></td><td>پل ارتباطی بین Webots و ROS 2 (ارسال <code class="inline">/scan</code>, <code class="inline">/odom</code>, <code class="inline">/tf</code>, <code class="inline">/camera/image_raw</code>).</td></tr>
+          <tr><td><code class="inline">scripts/web_teleop_slam.py</code></td><td>وب‌سرور کنترل با گوشی موبایل روی پورت <code class="inline">8080</code> و ذخیره نقشه SLAM.</td></tr>
+          <tr><td><code class="inline">configs/slam_2d_params.yaml</code><br><code class="inline">configs/slam_3d_params.yaml</code></td><td>تنظیمات <code class="inline">slam_toolbox</code> برای نقشه‌برداری در حالت 2D و 3D.</td></tr>
+          <tr><td><code class="inline">maps/slam_maps/</code></td><td>جایی که نقشه‌های ذخیره‌شده از موبایل (<code class="inline">.pgm</code> و <code class="inline">.yaml</code>) اینجا میرن!</td></tr>
+          <tr><td><code class="inline">sim_2d/</code></td><td>ورک‌اسپیس شبیه‌ساز دوبعدی <code class="inline">f1tenth_gym_ros</code>.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="sec-launch">
+      <h2 class="sec-title"><span class="badge">بخش ۴</span> روشن کردن شبیه‌ساز (با منوی ۱ تا ۹)</h2>
+      <p>همه دستورات داخل یک فایل جمع شدن. فقط کافیه این دستور رو بزنی:</p>
+      <div class="code-box">
+        <div class="code-header"><span>اجرای لانچر اصلی</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>cd ~/F1-10
+./run_simulation.sh</pre>
+      </div>
+      <p>وقتی اجراش کنی یک منوی ۹ گزینه‌ای میاد. عدد دلخواهت رو تایپ کن و <code class="inline">Enter</code> بزن:</p>
+      <table>
+        <thead>
+          <tr><th>شماره</th><th>چه چیزی بالا میاد؟</th><th>کی به درد می‌خوره؟</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1</strong></td><td>شبیه‌ساز 2D + SLAM + کنترل موبایل</td><td>وقتی می‌خوای سریع با گوشی توی پیست 2D رانندگی و نقشه‌برداری کنی.</td></tr>
+          <tr><td><strong>2</strong></td><td>شبیه‌ساز 3D (پیست اراک) + SLAM + کنترل موبایل</td><td>نقشه‌برداری واقعی با BMW X5 توی پیست سه‌بعدی اراک و دیدن نقشه در RViz2.</td></tr>
+          <tr><td><strong>3</strong></td><td>شبیه‌ساز 3D (ردبول رینگ) + SLAM + کنترل موبایل</td><td>نقشه‌برداری روی پیست ردبول رینگ سه‌بعدی.</td></tr>
+          <tr><td><strong>4</strong></td><td>شبیه‌ساز 2D + کنترل موبایل (بدون SLAM)</td><td>فقط می‌خوای با گوشی ماشین 2D رو تست و رانندگی کنی.</td></tr>
+          <tr><td><strong>5</strong></td><td>شبیه‌ساز 3D اراک + کنترل موبایل (بدون SLAM)</td><td>فقط رانندگی در Webots با گوشی (سبک‌تر، بدون RViz2).</td></tr>
+          <tr><td><strong>6 / 7 / 8</strong></td><td>فقط شبیه‌ساز (2D / 3D اراک / 3D ردبول)</td><td>وقتی کد خودران تیم رو اجرا می‌کنی و نمی‌خوای با گوشی برونی.</td></tr>
+          <tr><td><strong>9</strong></td><td>فقط وب‌سرور کنترل موبایل (<code class="inline">:8080</code>)</td><td>وقتی شبیه‌ساز رو از جای دیگه باز کردی و فقط کنترلر موبایل رو می‌خوای.</td></tr>
+        </tbody>
+      </table>
+      <div class="callout ok">
+        <strong>نکته:</strong> می‌تونی بدون منو هم مستقیم با فلگ اجرا کنی، مثلاً:
+        <code class="inline">./run_simulation.sh --2d berlin --slam</code> یا <code class="inline">./run_simulation.sh --3d --slam</code>.
+        برای بستن کامل هم در ترمینال <code class="inline">Ctrl+C</code> بزن.
+      </div>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="sec-mobile">
+      <h2 class="sec-title"><span class="badge">بخش ۵</span> رانندگی با گوشی موبایل</h2>
+      <ol>
+        <li>مطمئن شو <strong>لپ‌تاپ و گوشی به یک مودم / Wi-Fi مشترک وصل هستند</strong>.</li>
+        <li><strong>فیلترشکن (VPN) گوشی و در صورت نیاز لپ‌تاپ رو خاموش کن</strong> تا ترافیک لوکال گم نشه.</li>
+        <li>وقتی گزینه <code class="inline">1</code> تا <code class="inline">5</code> یا <code class="inline">9</code> رو زدی، توی ترمینال دنبال این خط بگرد:
+          <div class="code-box">
+            <div class="code-header"><span>آدرس باز کردن روی گوشی</span></div>
+            <pre>📱 F1TENTH MOBILE WEB TELEOP &amp; SLAM SERVER ONLINE
+   Open on phone: http://192.168.1.129:8080</pre>
+          </div>
+        </li>
+        <li>همون آدرس (با IP که در ترمینال خودت چاپ شده) رو توی مرورگر Chrome یا Safari گوشی باز کن.</li>
+      </ol>
+      <h3>آموزش صفحه کنترلر موبایل:</h3>
+      <ul>
+        <li><strong>نقطه بالای صفحه:</strong> سبز (<code class="inline">ok</code>) یعنی گوشی به سرور وصله. کنارش سرعت واقعی ماشین به <code class="inline">m/s</code> و <code class="inline">km/h</code> نشون داده می‌شه.</li>
+        <li><strong>دکمه‌های سرعت (<code class="inline">5 / 10 / 18 / 25 m/s</code>):</strong> سقف سرعت رو تعیین می‌کنن. برای SLAM بهتره <code class="inline">5 m/s</code> یا <code class="inline">10 m/s</code> بذاری که نقشه تمیز دربیاد.</li>
+        <li><strong>سمت چپ (STEER):</strong> انگشتت رو چپ و راست بکش تا فرمان بپیچه؛ انگشتت رو برداری خودکار برمی‌گرده وسط.</li>
+        <li><strong>سمت راست (GAS و BRAKE):</strong>
+          <ul>
+            <li>نگه داشتن <strong>GAS</strong> = حرکت به جلو.</li>
+            <li>نگه داشتن <strong>BRAKE</strong> = ترمز و اگر وایسادی، دنده عقب!</li>
+            <li>هر دو انگشت رو برداری بعد از حدود ۱ ثانیه ترمز ایمنی قفل می‌شه.</li>
+          </ul>
+        </li>
+        <li><strong>دکمه قرمز STOP:</strong> توقف اضطراری آنی.</li>
+        <li><strong>دکمه سبز Save Map:</strong> ذخیره فوری نقشه SLAM در <code class="inline">maps/slam_maps/</code>.</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section id="sec-slam">
+      <h2 class="sec-title"><span class="badge">بخش ۶</span> نقشه‌برداری با SLAM و ذخیره نقشه (قدم به قدم)</h2>
+      <ol>
+        <li>شبیه‌ساز رو با گزینه <strong>1</strong> (برای 2D) یا <strong>2</strong> (برای 3D) اجرا کن.</li>
+        <li>توی پنجره <strong>RViz2</strong> می‌بینی که با حرکت ماشین، خط دیوارها (سفید و مشکی) دارن روی نقشه کشیده می‌شن.</li>
+        <li>با گوشی موبایل (سرعت پیشنهادی <code class="inline">5 m/s</code> یا <code class="inline">10 m/s</code>) یک دور کامل توی پیست برون تا دوباره برسی به خط شروع (این کار باعث می‌شه SLAM حلقه‌ی مسیر رو ببنده یا <strong>Loop Closure</strong> بزنه و نقشه دقیق بشه).</li>
+        <li>وقتی نقشه کامل شد، توی گوشی دکمه سبز <strong>Save Map</strong> رو بزن (یا در ترمینال جدید دستور <code class="inline">map_saver_cli</code> رو بزن).</li>
+      </ol>
+      <h3>نقشه کجا ذخیره می‌شه و چطوری تستش کنیم؟</h3>
+      <p>هر بار که <strong>Save Map</strong> رو بزنی، دو تا فایل توی پوشه <code class="inline">~/F1-10/maps/slam_maps/</code> ساخته می‌شه:</p>
+      <ul>
+        <li><code class="inline">slam_map_XXXX.pgm</code> (فایل تصویر سیاه‌وسفید نقشه)</li>
+        <li><code class="inline">slam_map_XXXX.yaml</code> (مقیاس و مختصات شروع نقشه)</li>
+      </ul>
+      <div class="code-box">
+        <div class="code-header"><span>دیدن لیست نقشه‌های ذخیره‌شده</span><button class="copy-btn" onclick="copyCode(this)">کپی دستور</button></div>
+        <pre>ls -lh ~/F1-10/maps/slam_maps/</pre>
+      </div>
+      <div class="callout info">
+        اگر بخوای همون نقشه ذخیره‌شده رو دوباره توی شبیه‌ساز 2D تست کنی، فایل‌های <code class="inline">.pgm</code> و <code class="inline">.yaml</code> رو کپی کن داخل <code class="inline">~/F1-10/maps/</code> (مثلاً با اسم <code class="inline">my_track.pgm</code> و <code class="inline">my_track.yaml</code>) و بعد اجرا کن:
+        <code class="inline">./run_simulation.sh --2d my_track</code>.
+      </div>
+    </section>
+
+    <!-- SECTION 7 -->
+    <section id="sec-code">
+      <h2 class="sec-title"><span class="badge">بخش ۷</span> وصل کردن اسکریپت‌های خودران تیم به شبیه‌ساز (ROS 2)</h2>
+      <p>هر وقت تیم بخواد کد خودران خودش رو تست کنه، کافیه شبیه‌ساز رو با گزینه <strong>6</strong> (2D) یا <strong>7</strong> (3D) بالا بیاره و نود خودش رو به تاپیک‌های زیر وصل کنه:</p>
+      <table>
+        <thead>
+          <tr><th>تاپیک</th><th>نوع پیام</th><th>جهت</th><th>توضیح</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code class="inline">/controller</code></td><td><code class="inline">ackermann_msgs/msg/AckermannDriveStamped</code></td><td>ورودی شبیه‌ساز</td><td>سرعت هدف (<code class="inline">drive.speed</code> بر حسب m/s) و زاویه فرمان (<code class="inline">drive.steering_angle</code> بر حسب رادیان).</td></tr>
+          <tr><td><code class="inline">/scan</code></td><td><code class="inline">sensor_msgs/msg/LaserScan</code></td><td>خروجی شبیه‌ساز</td><td>اسکن لیدار (پادساعت‌گرد، آماده برای الگوریتم‌هایی مثل Follow-the-Gap).</td></tr>
+          <tr><td><code class="inline">/odom</code> (3D)<br><code class="inline">/ego_racecar/odom</code> (2D)</td><td><code class="inline">nav_msgs/msg/Odometry</code></td><td>خروجی شبیه‌ساز</td><td>مکان <code class="inline">(x, y)</code>، جهت و سرعت خطی خودرو.</td></tr>
+          <tr><td><code class="inline">/camera/image_raw</code></td><td><code class="inline">sensor_msgs/msg/Image</code></td><td>خروجی (فقط 3D)</td><td>تصویر رنگی دوربین سقفی (<code class="inline">640x480</code>، فرمت <code class="inline">bgr8</code>).</td></tr>
+        </tbody>
+      </table>
+
+      <h3>نمونه کد آماده پایتون (Follow-the-Gap ساده برای تست)</h3>
+      <div class="code-box">
+        <div class="code-header"><span>sample_driver.py (اجرا در یک ترمینال جدا)</span><button class="copy-btn" onclick="copyCode(this)">کپی کد</button></div>
+        <pre>import math
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import LaserScan
+from ackermann_msgs.msg import AckermannDriveStamped
+
+class SimpleDriver(Node):
+    def __init__(self):
+        super().__init__('simple_driver')
+        self.pub = self.create_publisher(AckermannDriveStamped, '/controller', 10)
+        self.sub = self.create_subscription(LaserScan, '/scan', self.scan_cb, 10)
+
+    def scan_cb(self, msg: LaserScan):
+        n = len(msg.ranges)
+        if n == 0:
+            return
+        # Find the angle of the farthest LiDAR beam in front
+        best_i = max(range(n // 4, 3 * n // 4), key=lambda i: msg.ranges[i] if math.isfinite(msg.ranges[i]) else 0.0)
+        steer = msg.angle_min + best_i * msg.angle_increment
+
+        cmd = AckermannDriveStamped()
+        cmd.drive.speed = 4.0  # m/s
+        cmd.drive.steering_angle = max(-0.4189, min(0.4189, steer))
+        self.pub.publish(cmd)
+
+def main():
+    rclpy.init()
+    node = SimpleDriver()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()</pre>
+      </div>
+    </section>
+
+    <!-- SECTION 8 -->
+    <section id="sec-fix">
+      <h2 class="sec-title"><span class="badge">بخش ۸</span> عیب‌یابی سریع (اگر جایی گیر کردی)</h2>
+      <table>
+        <thead>
+          <tr><th>مشکل</th><th>علت و راه‌حل سریع</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>صفحه گوشی باز نمی‌شه</strong></td>
+            <td>۱) فیلترشکن (VPN) گوشی رو خاموش کن.<br>۲) مطمئن شو IP که می‌زنی همون <code class="inline">192.168.x.x:8080</code> هست (نه IP وای‌گارد مثل <code class="inline">10.66.0.24</code>).<br>۳) اگر باز نشد فایروال لینوکس رو چک کن: <code class="inline">sudo ufw allow 8080/tcp</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>شبیه‌ساز کُنده یا افت فریم داره</strong></td>
+            <td>چک کن اولِ اجرا خط <code class="inline">🎮 GPU Offload enabled: NVIDIA ...</code> چاپ شده باشه. اگر از باتری استفاده می‌کنی شارژر رو وصل کن.</td>
+          </tr>
+          <tr>
+            <td><strong>پیام Address already in use می‌ده</strong></td>
+            <td>یک اجرای قدیمی هنوز توی پس‌زمینه باز مونده. لانچر <code class="inline">./run_simulation.sh</code> خودش پروسه‌های قبلی رو می‌بنده، ولی اگر لازم شد بزن:<br><code class="inline">pkill -f ros2_f1tenth_bridge.py; pkill -f web_teleop_slam.py</code></td>
+          </tr>
+          <tr>
+            <td><strong>می‌خوای مطمئن بشی کل سیستم سالمه</strong></td>
+            <td>این دستور تست خودکار رو اجرا کن:<br><code class="inline">source /opt/ros/jazzy/setup.bash && python3 ~/F1-10/scripts/test_web_teleop_and_slam.py</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<script>
+function copyCode(btn) {
+  const pre = btn.closest('.code-box').querySelector('pre');
+  const text = pre.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'کپی شد!';
+    setTimeout(() => { btn.textContent = old; }, 1400);
+  });
+}
+</script>
+</body>
+</html>

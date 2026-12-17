@@ -67,6 +67,8 @@ class GymBridge(Node):
         self.declare_parameter('sy1', 0.5)
         self.declare_parameter('stheta1', 0.0)
         self.declare_parameter('kb_teleop', True)
+        self.declare_parameter('slam_mode', False)
+        self.slam_mode = bool(self.get_parameter('slam_mode').value)
 
         # check num_agents
         num_agents = self.get_parameter('num_agent').value
@@ -310,9 +312,10 @@ class GymBridge(Node):
         
 
     def _publish_odom(self, ts):
+        parent_frame = 'odom' if self.slam_mode else 'map'
         ego_odom = Odometry()
         ego_odom.header.stamp = ts
-        ego_odom.header.frame_id = 'map'
+        ego_odom.header.frame_id = parent_frame
         ego_odom.child_frame_id = self.ego_namespace + '/base_link'
         ego_odom.pose.pose.position.x = self.ego_pose[0]
         ego_odom.pose.pose.position.y = self.ego_pose[1]
@@ -329,7 +332,7 @@ class GymBridge(Node):
         if self.has_opp:
             opp_odom = Odometry()
             opp_odom.header.stamp = ts
-            opp_odom.header.frame_id = 'map'
+            opp_odom.header.frame_id = parent_frame
             opp_odom.child_frame_id = self.opp_namespace + '/base_link'
             opp_odom.pose.pose.position.x = self.opp_pose[0]
             opp_odom.pose.pose.position.y = self.opp_pose[1]
@@ -346,6 +349,7 @@ class GymBridge(Node):
             self.ego_opp_odom_pub.publish(opp_odom)
 
     def _publish_transforms(self, ts):
+        parent_frame = 'odom' if self.slam_mode else 'map'
         ego_t = Transform()
         ego_t.translation.x = self.ego_pose[0]
         ego_t.translation.y = self.ego_pose[1]
@@ -359,7 +363,7 @@ class GymBridge(Node):
         ego_ts = TransformStamped()
         ego_ts.transform = ego_t
         ego_ts.header.stamp = ts
-        ego_ts.header.frame_id = 'map'
+        ego_ts.header.frame_id = parent_frame
         ego_ts.child_frame_id = self.ego_namespace + '/base_link'
         self.br.sendTransform(ego_ts)
 
@@ -377,7 +381,7 @@ class GymBridge(Node):
             opp_ts = TransformStamped()
             opp_ts.transform = opp_t
             opp_ts.header.stamp = ts
-            opp_ts.header.frame_id = 'map'
+            opp_ts.header.frame_id = parent_frame
             opp_ts.child_frame_id = self.opp_namespace + '/base_link'
             self.br.sendTransform(opp_ts)
 

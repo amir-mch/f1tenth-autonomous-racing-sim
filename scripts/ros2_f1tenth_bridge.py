@@ -23,6 +23,8 @@ from rclpy.node import Node
 from std_msgs.msg import String
 from sensor_msgs.msg import LaserScan, Image
 from nav_msgs.msg import Odometry
+from geometry_msgs.msg import TransformStamped
+from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 from ackermann_msgs.msg import AckermannDriveStamped
 
 
@@ -30,10 +32,22 @@ class F1TenthRos2Bridge(Node):
     def __init__(self):
         super().__init__('f1tenth_simulator_bridge')
 
-        # 3 Raw Sensor Publishers
+        # 3 Raw Sensor Publishers + TF Broadcasters
         self.scan_pub = self.create_publisher(LaserScan, '/scan', 10)
         self.odom_pub = self.create_publisher(Odometry, '/odom', 10)
         self.camera_pub = self.create_publisher(Image, '/camera/image_raw', 10)
+        self.tf_broadcaster = TransformBroadcaster(self)
+        self.static_tf_broadcaster = StaticTransformBroadcaster(self)
+
+        cam_tf = TransformStamped()
+        cam_tf.header.stamp = self.get_clock().now().to_msg()
+        cam_tf.header.frame_id = 'bmw_x3/base_link'
+        cam_tf.child_frame_id = 'bmw_x3/camera_link'
+        cam_tf.transform.translation.x = 1.72
+        cam_tf.transform.translation.y = 0.0
+        cam_tf.transform.translation.z = 1.40
+        cam_tf.transform.rotation.w = 1.0
+        self.static_tf_broadcaster.sendTransform(cam_tf)
 
         # Exactly 2 Subscribers: /controller and /vision
         self.controller_sub = self.create_subscription(
@@ -69,6 +83,7 @@ class F1TenthRos2Bridge(Node):
             self.get_logger().warn(f'Could not bind telemetry socket: {e}')
 
         # 50 Hz timer to poll LiDAR & Odometry telemetry from Webots
+        self._telemetry_tick = 0
         self.timer = self.create_timer(0.02, self.poll_telemetry)
 
         # Background TCP server for raw camera frames (127.0.0.1:9092)
@@ -105,18 +120,31 @@ class F1TenthRos2Bridge(Node):
             pass
 
     def poll_telemetry(self):
+        latest_msg = None
         try:
             while True:
                 data, _ = self.telemetry_sock.recvfrom(65536)
-                msg = json.loads(data.decode('utf-8'))
-                self.publish_odom(msg.get('x', 0.0), msg.get('y', 0.0), msg.get('speed', 0.0))
-                scan = msg.get('scan', [])
-                if scan:
-                    self.publish_scan(scan, msg.get('fov'))
+                latest_msg = json.loads(data.decode('utf-8'))
         except (BlockingIOError, socket.error):
             pass
         except Exception:
             pass
+
+        if latest_msg is None:
+            return
+
+        self._telemetry_tick += 1
+        now_msg = self.get_clock().now().to_msg()
+        self.publish_odom(
+            latest_msg.get('x', 0.0),
+            latest_msg.get('y', 0.0),
+            latest_msg.get('yaw', 0.0),
+            latest_msg.get('speed', 0.0),
+            stamp=now_msg,
+        )
+        scan = latest_msg.get('scan', [])
+        if scan and (self._telemetry_tick % 4 == 0):
+            self.publish_scan(scan, latest_msg.get('fov'), stamp=now_msg)
 
     def _recv_exact(self, conn, nbytes):
         buf = bytearray()
@@ -187,9 +215,13 @@ class F1TenthRos2Bridge(Node):
         img_msg.data = bgr_bytes
         self.camera_pub.publish(img_msg)
 
-    def publish_scan(self, ranges, fov=None):
+    def publish_scan(self, ranges, fov=None, stamp=None):
+        if len(ranges) > 720:
+            stride = max(1, len(ranges) // 720)
+            ranges = ranges[::stride]
+
         scan_msg = LaserScan()
-        scan_msg.header.stamp = self.get_clock().now().to_msg()
+        scan_msg.header.stamp = stamp if stamp is not None else self.get_clock().now().to_msg()
         scan_msg.header.frame_id = 'bmw_x3/base_link'
         fov_rad = float(fov) if fov is not None else math.radians(270.0)
         scan_msg.angle_min = -fov_rad / 2.0
@@ -197,19 +229,41 @@ class F1TenthRos2Bridge(Node):
         scan_msg.angle_increment = fov_rad / max(len(ranges) - 1, 1)
         scan_msg.range_min = 0.2
         scan_msg.range_max = 30.0
-        scan_msg.ranges = [float(r) for r in ranges]
+        # Webots Lidar scans Left -> Right (+fov/2 -> -fov/2); reverse to CCW for ROS 2
+        scan_msg.ranges = [float(r) for r in reversed(ranges)]
         self.scan_pub.publish(scan_msg)
 
-    def publish_odom(self, x, y, speed_kmh):
+    def publish_odom(self, x, y, yaw, speed_kmh, stamp=None):
+        now_msg = stamp if stamp is not None else self.get_clock().now().to_msg()
+        qz = math.sin(float(yaw) / 2.0)
+        qw = math.cos(float(yaw) / 2.0)
+
         odom_msg = Odometry()
-        odom_msg.header.stamp = self.get_clock().now().to_msg()
+        odom_msg.header.stamp = now_msg
         odom_msg.header.frame_id = 'odom'
         odom_msg.child_frame_id = 'bmw_x3/base_link'
         odom_msg.pose.pose.position.x = float(x)
         odom_msg.pose.pose.position.y = float(y)
         odom_msg.pose.pose.position.z = 0.0
+        odom_msg.pose.pose.orientation.x = 0.0
+        odom_msg.pose.pose.orientation.y = 0.0
+        odom_msg.pose.pose.orientation.z = qz
+        odom_msg.pose.pose.orientation.w = qw
         odom_msg.twist.twist.linear.x = float(speed_kmh / 3.6)
         self.odom_pub.publish(odom_msg)
+
+        tf_msg = TransformStamped()
+        tf_msg.header.stamp = now_msg
+        tf_msg.header.frame_id = 'odom'
+        tf_msg.child_frame_id = 'bmw_x3/base_link'
+        tf_msg.transform.translation.x = float(x)
+        tf_msg.transform.translation.y = float(y)
+        tf_msg.transform.translation.z = 0.0
+        tf_msg.transform.rotation.x = 0.0
+        tf_msg.transform.rotation.y = 0.0
+        tf_msg.transform.rotation.z = qz
+        tf_msg.transform.rotation.w = qw
+        self.tf_broadcaster.sendTransform(tf_msg)
 
     def destroy_node(self):
         self._stop_event.set()

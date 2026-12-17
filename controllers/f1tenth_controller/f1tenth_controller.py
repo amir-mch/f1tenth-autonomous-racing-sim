@@ -48,6 +48,8 @@ try:
     from std_msgs.msg import String
     from sensor_msgs.msg import LaserScan, Image
     from nav_msgs.msg import Odometry
+    from geometry_msgs.msg import TransformStamped
+    from tf2_ros import TransformBroadcaster
     from ackermann_msgs.msg import AckermannDriveStamped
     ROS2_AVAILABLE = True
     ROS2_IMPORT_ERROR = None
@@ -57,7 +59,9 @@ except Exception as _err:
 
 MAX_LIDAR_RANGE = 30.0        # meters
 MIN_LIDAR_VALID = 0.05        # meters (filter vehicle hood / bumper self-hits <= 0.05m)
-MAX_STEER_RAD = 0.5236        # ~30 degrees maximum steering limit
+MAX_SPEED_MPS = 30.0          # 108 km/h (responsive full-scale F1TENTH racing speed)
+MIN_SPEED_MPS = -10.0         # -36.0 km/h (reverse speed)
+MAX_STEER_RAD = 0.4189        # ~24 degrees (F1TENTH steering limit)
 CMD_WATCHDOG_SEC = 1.0        # Lock brakes if no /controller command within 1.0s
 VISION_WATCHDOG_SEC = 2.0     # HUD indicator timeout for /vision
 
@@ -74,24 +78,6 @@ def sanitize_and_process_lidar(raw_ranges, max_range=MAX_LIDAR_RANGE):
         else:
             clean.append(float(r))
     return clean
-
-
-def compute_vehicle_gear(speed_kmh):
-    """
-    Selects optimal transmission gear for the BMW X5 5-speed gearbox based on speed in km/h.
-    """
-    if speed_kmh < -0.5:
-        return -1
-    if speed_kmh < 22.0:
-        return 1
-    elif speed_kmh < 45.0:
-        return 2
-    elif speed_kmh < 70.0:
-        return 3
-    elif speed_kmh < 100.0:
-        return 4
-    else:
-        return 5
 
 
 class MiniMapOverlay:
@@ -241,6 +227,7 @@ class RosBridgeNode:
         self.scan_pub = self.node.create_publisher(LaserScan, '/scan', 10)
         self.odom_pub = self.node.create_publisher(Odometry, '/odom', 10)
         self.camera_pub = self.node.create_publisher(Image, '/camera/image_raw', 10)
+        self.tf_broadcaster = TransformBroadcaster(self.node)
 
         self.controller_sub = self.node.create_subscription(
             AckermannDriveStamped,
@@ -274,33 +261,55 @@ class RosBridgeNode:
         self.latest_vision_data = msg.data
         self.last_vision_time = time.time()
 
-    def publish_scan(self, raw_ranges, fov):
+    def publish_scan(self, raw_ranges, fov, stamp=None):
         msg = LaserScan()
-        msg.header.stamp = self.node.get_clock().now().to_msg()
+        msg.header.stamp = stamp if stamp is not None else self.node.get_clock().now().to_msg()
         msg.header.frame_id = 'bmw_x3/base_link'
         msg.angle_min = -fov / 2.0
         msg.angle_max = fov / 2.0
         msg.angle_increment = fov / max(len(raw_ranges) - 1, 1)
         msg.time_increment = 0.0
-        msg.scan_time = 0.025
+        msg.scan_time = 0.08
         msg.range_min = 0.2
         msg.range_max = MAX_LIDAR_RANGE
+        # Webots Lidar rays scan Left -> Right (+fov/2 -> -fov/2); reverse to CCW for ROS 2
         msg.ranges = [
             float(r) if (r is not None and not math.isnan(r) and not math.isinf(r)) else MAX_LIDAR_RANGE
-            for r in raw_ranges
+            for r in reversed(raw_ranges)
         ]
         self.scan_pub.publish(msg)
 
-    def publish_odom(self, x, y, speed_kmh):
+    def publish_odom(self, x, y, yaw, speed_kmh, stamp=None):
+        now_msg = stamp if stamp is not None else self.node.get_clock().now().to_msg()
+        qz = math.sin(float(yaw) / 2.0)
+        qw = math.cos(float(yaw) / 2.0)
+
         msg = Odometry()
-        msg.header.stamp = self.node.get_clock().now().to_msg()
+        msg.header.stamp = now_msg
         msg.header.frame_id = 'odom'
         msg.child_frame_id = 'bmw_x3/base_link'
         msg.pose.pose.position.x = float(x)
         msg.pose.pose.position.y = float(y)
         msg.pose.pose.position.z = 0.0
+        msg.pose.pose.orientation.x = 0.0
+        msg.pose.pose.orientation.y = 0.0
+        msg.pose.pose.orientation.z = qz
+        msg.pose.pose.orientation.w = qw
         msg.twist.twist.linear.x = float(speed_kmh / 3.6)
         self.odom_pub.publish(msg)
+
+        tf_msg = TransformStamped()
+        tf_msg.header.stamp = now_msg
+        tf_msg.header.frame_id = 'odom'
+        tf_msg.child_frame_id = 'bmw_x3/base_link'
+        tf_msg.transform.translation.x = float(x)
+        tf_msg.transform.translation.y = float(y)
+        tf_msg.transform.translation.z = 0.0
+        tf_msg.transform.rotation.x = 0.0
+        tf_msg.transform.rotation.y = 0.0
+        tf_msg.transform.rotation.z = qz
+        tf_msg.transform.rotation.w = qw
+        self.tf_broadcaster.sendTransform(tf_msg)
 
     def publish_camera_frame(self, width, height, bgra_bytes):
         if not NUMPY_AVAILABLE:
@@ -509,14 +518,19 @@ def main():
         else:
             raw_lidar = lidar.getRangeImage() or []
         sanitized_ranges = sanitize_and_process_lidar(raw_lidar)
+        if len(sanitized_ranges) > 720:
+            stride = max(1, len(sanitized_ranges) // 720)
+            sanitized_ranges = sanitized_ranges[::stride]
         lidar_fov = lidar.getFov()
 
         # Poll incoming /controller & /vision commands and publish raw sensors
         if ros_bridge:
             ros_bridge.spin_once()
             if tick_count % 2 == 0:
-                ros_bridge.publish_scan(sanitized_ranges, lidar_fov)
-                ros_bridge.publish_odom(car_x, car_y, current_speed_kmh)
+                now_msg = ros_bridge.node.get_clock().now().to_msg()
+                ros_bridge.publish_odom(car_x, car_y, car_yaw, current_speed_kmh, stamp=now_msg)
+                if tick_count % 8 == 0:
+                    ros_bridge.publish_scan(sanitized_ranges, lidar_fov, stamp=now_msg)
             if camera and tick_count % 10 == 0:
                 img_data = camera.getImage()
                 if img_data:
@@ -542,9 +556,9 @@ def main():
 
         # Pure passive actuation: only move when receiving /controller commands
         if ctrl_active:
-            target_speed = max(-35.0, min(140.0, cmd_spd))
+            target_speed = max(MIN_SPEED_MPS * 3.6, min(MAX_SPEED_MPS * 3.6, cmd_spd))
             steer = max(-MAX_STEER_RAD, min(MAX_STEER_RAD, cmd_str))
-            driver.setGear(compute_vehicle_gear(target_speed))
+            driver.setGear(-1 if target_speed < -0.5 else 1)
             driver.setBrakeIntensity(0.0)
             driver.setCruisingSpeed(target_speed)
             driver.setSteeringAngle(-steer)

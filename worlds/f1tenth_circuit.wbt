@@ -14,6 +14,8 @@ WorldInfo {
   ]
   title "Arak University of Technology F1TENTH Grand Prix Circuit"
   basicTimeStep 10
+  ERP 0.2
+  CFM 0.001
   contactProperties [
     ContactProperties {
       material1 "tire"
@@ -26,9 +28,23 @@ WorldInfo {
       material1 "chassis"
       material2 "barrier"
       coulombFriction [
-        0.1
+        0.05
       ]
       bounce 0.05
+      softERP 0.2
+      softCFM 0.01
+      maxContactPoints 4
+    }
+    ContactProperties {
+      material1 "default"
+      material2 "barrier"
+      coulombFriction [
+        0.05
+      ]
+      bounce 0.05
+      softERP 0.2
+      softCFM 0.01
+      maxContactPoints 4
     }
   ]
 }
