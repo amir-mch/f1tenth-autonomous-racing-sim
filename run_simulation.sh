@@ -82,6 +82,7 @@ resolve_2d_map() {
         "$WORKSPACE_DIR/maps/$name"
         "$WORKSPACE_DIR/tracks/$name/$name"
         "$WORKSPACE_DIR/sim_2d/src/f1tenth_gym_ros/maps/$name"
+        "$WORKSPACE_DIR/maps/slam_maps/$name"
     )
     for base in "${candidates[@]}"; do
         if [ -f "${base}.yaml" ]; then
@@ -95,6 +96,59 @@ resolve_2d_map() {
         fi
     done
     return 1
+}
+
+list_2d_maps() {
+    local seen=" "
+    local ordered=()
+    local f base
+    for f in \
+        "$WORKSPACE_DIR"/maps/*.yaml \
+        "$WORKSPACE_DIR"/tracks/*/*.yaml \
+        "$WORKSPACE_DIR"/sim_2d/src/f1tenth_gym_ros/maps/*.yaml \
+        "$WORKSPACE_DIR"/maps/slam_maps/*.yaml; do
+        [ -f "$f" ] || continue
+        base="${f%.yaml}"
+        if [ -f "${base}.png" ] || [ -f "${base}.pgm" ]; then
+            local name
+            name="$(basename "$base")"
+            if [[ "$seen" != *" $name "* ]]; then
+                seen+="$name "
+                ordered+=("$name")
+            fi
+        fi
+    done
+    printf '%s\n' "${ordered[@]}"
+}
+
+select_2d_map() {
+    local maps=()
+    local m
+    while IFS= read -r m; do
+        [ -n "$m" ] && maps+=("$m")
+    done < <(list_2d_maps)
+
+    if [ ${#maps[@]} -eq 0 ]; then
+        MAP_2D="redbull_ring"
+        return 0
+    fi
+
+    echo "----------------------------------------------------------------------"
+    echo "🗺️  AVAILABLE 2D MAPS:"
+    echo "----------------------------------------------------------------------"
+    local i
+    for i in "${!maps[@]}"; do
+        printf "  %2d) %s\n" $((i + 1)) "${maps[$i]}"
+    done
+    echo "----------------------------------------------------------------------"
+    read -rp "Select 2D map [1-${#maps[@]}] (default 1: ${maps[0]}): " MAP_CHOICE
+    if [ -z "$MAP_CHOICE" ]; then
+        MAP_2D="${maps[0]}"
+    elif [[ "$MAP_CHOICE" =~ ^[0-9]+$ ]] && [ "$MAP_CHOICE" -ge 1 ] && [ "$MAP_CHOICE" -le ${#maps[@]} ]; then
+        MAP_2D="${maps[$((MAP_CHOICE - 1))]}"
+    else
+        MAP_2D="$MAP_CHOICE"
+    fi
 }
 
 USE_2D=false
@@ -123,8 +177,7 @@ if [ $# -eq 0 ] && [ -t 0 ]; then
     case "$CHOICE" in
         1)
             USE_2D=true; USE_SLAM=true; USE_WEB=true
-            read -rp "2D map name [default: redbull_ring]: " IN_MAP
-            MAP_2D="${IN_MAP:-redbull_ring}"
+            select_2d_map
             ;;
         2)
             WORLD_FILE="$WORLD_ARAKUT"; USE_SLAM=true; USE_WEB=true
@@ -134,16 +187,14 @@ if [ $# -eq 0 ] && [ -t 0 ]; then
             ;;
         4)
             USE_2D=true; USE_WEB=true
-            read -rp "2D map name [default: redbull_ring]: " IN_MAP
-            MAP_2D="${IN_MAP:-redbull_ring}"
+            select_2d_map
             ;;
         5)
             WORLD_FILE="$WORLD_ARAKUT"; USE_WEB=true
             ;;
         6)
             USE_2D=true
-            read -rp "2D map name [default: redbull_ring]: " IN_MAP
-            MAP_2D="${IN_MAP:-redbull_ring}"
+            select_2d_map
             ;;
         7)
             WORLD_FILE="$WORLD_ARAKUT"

@@ -121,8 +121,8 @@ def generate_track_spine(n_samples=1200):
 
 def build_f1tenth_wbt(output_path):
     N = 1200
-    track_width = 6.0
-    half_width = track_width / 2.0  # 3.0m (accommodates maximum two vehicles side-by-side with racing margins)
+    track_width = 9.0
+    half_width = track_width / 2.0  # 4.5m (4.5x BMW X5 width for comfortable racing & cornering)
     wall_height = 3.0              # 3.0m standard barrier height
     wall_thickness = 0.4           # 0.4m
     kerb_w = 0.85
@@ -237,13 +237,32 @@ def build_f1tenth_wbt(output_path):
         i_next = (i + 1) % N
         b_c = 4 * i
         b_n = 4 * i_next
-        out_wall_idx.append(f"            {b_c+0}, {b_n+0}, {b_n+1}, -1")
-        out_wall_idx.append(f"            {b_c+0}, {b_n+1}, {b_c+1}, -1")
-        out_wall_idx.append(f"            {b_c+1}, {b_n+1}, {b_n+2}, -1")
-        out_wall_idx.append(f"            {b_c+1}, {b_n+2}, {b_c+2}, -1")
-        out_wall_idx.append(f"            {b_c+2}, {b_n+2}, {b_n+3}, -1")
-        out_wall_idx.append(f"            {b_c+2}, {b_n+3}, {b_c+3}, -1")
+        out_wall_idx.append(f"            {b_c+0}, {b_c+1}, {b_n+1}, -1")
+        out_wall_idx.append(f"            {b_c+0}, {b_n+1}, {b_n+0}, -1")
+        out_wall_idx.append(f"            {b_c+1}, {b_c+2}, {b_n+2}, -1")
+        out_wall_idx.append(f"            {b_c+1}, {b_n+2}, {b_n+1}, -1")
+        out_wall_idx.append(f"            {b_c+2}, {b_c+3}, {b_n+3}, -1")
+        out_wall_idx.append(f"            {b_c+2}, {b_n+3}, {b_n+2}, -1")
     out_wall_idx_str = ",\n".join(out_wall_idx)
+
+    # Volumetric solid Box colliders for Right (Outer) Barrier Wall (impenetrable)
+    col_thick = 1.2
+    out_bo_boxes = []
+    for i in range(0, N, 2):
+        i_next = (i + 2) % N
+        p1 = pts_right[i] - (col_thick * 0.5) * left_normals[i]
+        p2 = pts_right[i_next] - (col_thick * 0.5) * left_normals[i_next]
+        mid = 0.5 * (p1 + p2)
+        d = p2 - p1
+        seg_len = float(np.linalg.norm(d)) + 0.30
+        ang = math.atan2(d[1], d[0])
+        mid_z = float(0.5 * (z_elev[i] + z_elev[i_next])) + wall_height * 0.5
+        out_bo_boxes.append(f"""      Pose {{
+        translation {mid[0]:.4f} {mid[1]:.4f} {mid_z:.3f}
+        rotation 0 0 1 {ang:.4f}
+        children [ Box {{ size {seg_len:.3f} {col_thick:.2f} {wall_height + 0.4:.2f} }} ]
+      }}""")
+    out_wall_bo_str = "  boundingObject Group {\n    children [\n" + "\n".join(out_bo_boxes) + "\n    ]\n  }"
 
     # 3. Left (Inner) Barrier Wall:
     in_wall_pts = []
@@ -272,6 +291,24 @@ def build_f1tenth_wbt(output_path):
         in_wall_idx.append(f"            {b_c+2}, {b_n+2}, {b_n+3}, -1")
         in_wall_idx.append(f"            {b_c+2}, {b_n+3}, {b_c+3}, -1")
     in_wall_idx_str = ",\n".join(in_wall_idx)
+
+    # Volumetric solid Box colliders for Left (Inner) Barrier Wall (impenetrable)
+    in_bo_boxes = []
+    for i in range(0, N, 2):
+        i_next = (i + 2) % N
+        p1 = pts_left[i] + (col_thick * 0.5) * left_normals[i]
+        p2 = pts_left[i_next] + (col_thick * 0.5) * left_normals[i_next]
+        mid = 0.5 * (p1 + p2)
+        d = p2 - p1
+        seg_len = float(np.linalg.norm(d)) + 0.30
+        ang = math.atan2(d[1], d[0])
+        mid_z = float(0.5 * (z_elev[i] + z_elev[i_next])) + wall_height * 0.5
+        in_bo_boxes.append(f"""      Pose {{
+        translation {mid[0]:.4f} {mid[1]:.4f} {mid_z:.3f}
+        rotation 0 0 1 {ang:.4f}
+        children [ Box {{ size {seg_len:.3f} {col_thick:.2f} {wall_height + 0.4:.2f} }} ]
+      }}""")
+    in_wall_bo_str = "  boundingObject Group {\n    children [\n" + "\n".join(in_bo_boxes) + "\n    ]\n  }"
 
     # 4. Apex Kerbs (Red & White)
     red_kerb_pts, red_kerb_idx = [], []
@@ -590,7 +627,7 @@ def build_f1tenth_wbt(output_path):
 
     # 11. Pit Wall (pit_wall)
     pit_wall_str = f"""DEF PIT_WALL Solid {{
-  translation 60.0 -6.5 0.0
+  translation 60.0 {-(half_width + wall_thickness + 2.5):.2f} 0.0
   rotation 0 0 1 0.0
   children [
     Pose {{
@@ -627,7 +664,7 @@ def build_f1tenth_wbt(output_path):
     barrier_banners = []
     for b_idx, bx in enumerate([30.0, 75.0, 120.0]):
         barrier_banners.append(f"""    Pose {{
-      translation {bx:.1f} -3.15 1.5
+      translation {bx:.1f} {-(half_width + 0.15):.2f} 1.5
       children [
         Shape {{
           appearance PBRAppearance {{
@@ -651,7 +688,7 @@ def build_f1tenth_wbt(output_path):
     # Positioned along Turn 1 outer runoff area outside the barrier wall
     tecpro_blocks = []
     for ti, k in enumerate(np.linspace(212, 234, 12).astype(int)):
-        tp_pos = centerline[k] - 8.5 * left_normals[k]
+        tp_pos = centerline[k] - (half_width + wall_thickness + 4.5) * left_normals[k]
         tp_heading = math.atan2(tangents[k, 1], tangents[k, 0])
         is_red = (ti % 2 == 0)
         col = "0.85 0.08 0.08" if is_red else "0.95 0.95 0.95"
@@ -793,7 +830,7 @@ def build_f1tenth_wbt(output_path):
     dist_markers_list = []
     for dist_x, label in markers:
         dist_markers_list.append(f"""DEF MARKER_{label} Solid {{
-  translation {dist_x:.2f} -3.80 1.25
+  translation {dist_x:.2f} {-(half_width + wall_thickness + 0.80):.2f} 1.25
   rotation 0 0 1 0.0
   children [
     Pose {{
@@ -900,28 +937,47 @@ EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/project
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/vehicles/protos/bmw/BmwX5.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/devices/velodyne/protos/VelodynePuck.proto"
+EXTERNPROTO "../protos/Astra.proto"
 
 WorldInfo {{
   info [
     "F1TENTH Autonomous Racing Simulation - Arak University of Technology Grand Prix Circuit",
     "1.55 km Flat Technical Circuit with Sharp Corners",
     "Default BMW X5 with default LiDAR, Camera and On-Screen Mini-Map HUD",
-    "6.0m Wide High-Grip Road | 3.0m Continuous Boundary Walls"
+    "9.0m Wide High-Grip Road | 3.0m Continuous Boundary Walls"
   ]
   title "Arak University of Technology F1TENTH Grand Prix Circuit"
   basicTimeStep 10
+  ERP 0.6
   coordinateSystem "ENU"
   contactProperties [
     ContactProperties {{
+      material1 "default"
+      material2 "asphalt"
+      coulombFriction [ 8 ]
+      softCFM 1e-05
+    }}
+    ContactProperties {{
       material1 "tire"
       material2 "asphalt"
-      coulombFriction [ 1.5 ]
+      coulombFriction [ 8 ]
+      softCFM 1e-05
     }}
     ContactProperties {{
       material1 "chassis"
       material2 "barrier"
-      coulombFriction [ 0.1 ]
-      bounce 0.05
+      coulombFriction [ 0.05 ]
+      bounce 0.1
+      softERP 0.6
+      softCFM 1e-05
+    }}
+    ContactProperties {{
+      material1 "default"
+      material2 "barrier"
+      coulombFriction [ 0.05 ]
+      bounce 0.1
+      softERP 0.6
+      softCFM 1e-05
     }}
   ]
 }}
@@ -1067,7 +1123,7 @@ DEF OUTER_SAFETY_WALL Solid {{
     }}
   ]
   contactMaterial "barrier"
-  boundingObject USE OUT_WALL_MESH
+{out_wall_bo_str}
   name "outer_barrier"
 }}
 DEF INNER_SAFETY_WALL Solid {{
@@ -1092,7 +1148,7 @@ DEF INNER_SAFETY_WALL Solid {{
     }}
   ]
   contactMaterial "barrier"
-  boundingObject USE IN_WALL_MESH
+{in_wall_bo_str}
   name "inner_barrier"
 }}
 {start_line_str}
@@ -1117,35 +1173,16 @@ BmwX5 {{
   sensorsSlotFront []
   sensorsSlotTop [
     VelodynePuck {{
-      translation 0 0 0.05
+      translation 0 0 0.03
       name "lidar"
     }}
-    Camera {{
-      translation 0.72 0 -0.05
-      rotation 0 -1 0 -0.10
+    Astra {{
+      translation 0.65 0 -0.04
+      rotation 0 1 0 0.10
       name "camera"
       fieldOfView 2.4435
       width 940
       height 540
-      children [
-        Pose {{
-          translation -0.04 0 0
-          rotation 0 -1 0 1.5708
-          children [
-            Shape {{
-              appearance PBRAppearance {{
-                baseColor 0.12 0.12 0.15
-                roughness 0.4
-                metalness 0.8
-              }}
-              geometry Cylinder {{
-                height 0.08
-                radius 0.03
-              }}
-            }}
-          ]
-        }}
-      ]
     }}
     Display {{
       name "minimap"

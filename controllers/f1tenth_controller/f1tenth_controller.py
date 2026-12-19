@@ -448,7 +448,12 @@ def main():
     else:
         sys.exit(1)
 
-    camera = driver.getDevice("camera") or driver.getDevice("Camera")
+    camera = (
+        driver.getDevice("camera rgb")
+        or driver.getDevice("Astra rgb")
+        or driver.getDevice("camera")
+        or driver.getDevice("Camera")
+    )
     if camera:
         camera.enable(time_step)
 

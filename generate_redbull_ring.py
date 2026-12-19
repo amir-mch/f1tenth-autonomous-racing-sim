@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
-def generate_track_geometry(map_png_path, map_yaml_res=0.05796, ox=-84.85359914210505, oy=-36.30299725862132, n_samples=720, scale=2.8, track_width=6.0):
+def generate_track_geometry(map_png_path, map_yaml_res=0.05796, ox=-84.85359914210505, oy=-36.30299725862132, n_samples=720, scale=2.8, track_width=9.0):
     img = cv2.imread(map_png_path, cv2.IMREAD_GRAYSCALE)
     if img is None:
         raise FileNotFoundError(f"Could not load {map_png_path}")
@@ -84,7 +84,7 @@ def generate_track_geometry(map_png_path, map_yaml_res=0.05796, ox=-84.853599142
         
     return pts_inner, pts_outer, centerline, tangents, normals, curvatures
 
-def build_wbt_world(res_in, res_out, centerline, tangents, normals, curvatures, output_path, track_width=6.0):
+def build_wbt_world(res_in, res_out, centerline, tangents, normals, curvatures, output_path, track_width=9.0):
     N = len(res_in)
     half_w = track_width / 2.0
     wall_height = 2.00        # Tall 2-meter safety barriers with catch fences
@@ -193,6 +193,24 @@ def build_wbt_world(res_in, res_out, centerline, tangents, normals, curvatures, 
         out_wall_idx.append(f"            {b_c+2}, {b_n+3}, {b_c+3}, -1")
     out_wall_idx_str = ",\n".join(out_wall_idx)
 
+    # Volumetric solid Box colliders for Outer Safety Wall (impenetrable)
+    col_thick = 1.2
+    out_bo_boxes = []
+    for i in range(0, N, 2):
+        i_next = (i + 2) % N
+        p1 = res_out[i] + (col_thick * 0.5) * normals[i]
+        p2 = res_out[i_next] + (col_thick * 0.5) * normals[i_next]
+        mid = 0.5 * (p1 + p2)
+        d = p2 - p1
+        seg_len = float(np.linalg.norm(d)) + 0.30
+        ang = math.atan2(d[1], d[0])
+        out_bo_boxes.append(f"""      Pose {{
+        translation {mid[0]:.4f} {mid[1]:.4f} {0.050 + wall_height * 0.5:.3f}
+        rotation 0 0 1 {ang:.4f}
+        children [ Box {{ size {seg_len:.3f} {col_thick:.2f} {wall_height + 0.4:.2f} }} ]
+      }}""")
+    out_wall_bo_str = "  boundingObject Group {\n    children [\n" + "\n".join(out_bo_boxes) + "\n    ]\n  }"
+
     # 3. Inner Safety Wall (Continuous Barrier from -0.30m to +2.05m)
     in_wall_pts = []
     for i in range(N):
@@ -219,6 +237,23 @@ def build_wbt_world(res_in, res_out, centerline, tangents, normals, curvatures, 
         in_wall_idx.append(f"            {b_c+2}, {b_n+2}, {b_n+3}, -1")
         in_wall_idx.append(f"            {b_c+2}, {b_n+3}, {b_c+3}, -1")
     in_wall_idx_str = ",\n".join(in_wall_idx)
+
+    # Volumetric solid Box colliders for Inner Safety Wall (impenetrable)
+    in_bo_boxes = []
+    for i in range(0, N, 2):
+        i_next = (i + 2) % N
+        p1 = res_in[i] - (col_thick * 0.5) * normals[i]
+        p2 = res_in[i_next] - (col_thick * 0.5) * normals[i_next]
+        mid = 0.5 * (p1 + p2)
+        d = p2 - p1
+        seg_len = float(np.linalg.norm(d)) + 0.30
+        ang = math.atan2(d[1], d[0])
+        in_bo_boxes.append(f"""      Pose {{
+        translation {mid[0]:.4f} {mid[1]:.4f} {0.050 + wall_height * 0.5:.3f}
+        rotation 0 0 1 {ang:.4f}
+        children [ Box {{ size {seg_len:.3f} {col_thick:.2f} {wall_height + 0.4:.2f} }} ]
+      }}""")
+    in_wall_bo_str = "  boundingObject Group {\n    children [\n" + "\n".join(in_bo_boxes) + "\n    ]\n  }"
 
     # 4. Apex Kerbs (Red & White at Z = +0.065m)
     red_kerb_pts, red_kerb_idx = [], []
@@ -612,6 +647,7 @@ EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/project
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/vehicles/protos/bmw/BmwX5.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/devices/velodyne/protos/VelodynePuck.proto"
+EXTERNPROTO "../protos/Astra.proto"
 
 WorldInfo {{
   info [
@@ -621,18 +657,36 @@ WorldInfo {{
   ]
   title "Red Bull Ring F1 Grand Prix - BMW X5 Simulation"
   basicTimeStep 10
+  ERP 0.6
   coordinateSystem "ENU"
   contactProperties [
     ContactProperties {{
+      material1 "default"
+      material2 "asphalt"
+      coulombFriction [ 8 ]
+      softCFM 1e-05
+    }}
+    ContactProperties {{
       material1 "tire"
       material2 "asphalt"
-      coulombFriction [ 1.5 ]
+      coulombFriction [ 8 ]
+      softCFM 1e-05
     }}
     ContactProperties {{
       material1 "chassis"
       material2 "barrier"
-      coulombFriction [ 0.1 ]
-      bounce 0.05
+      coulombFriction [ 0.05 ]
+      bounce 0.1
+      softERP 0.6
+      softCFM 1e-05
+    }}
+    ContactProperties {{
+      material1 "default"
+      material2 "barrier"
+      coulombFriction [ 0.05 ]
+      bounce 0.1
+      softERP 0.6
+      softCFM 1e-05
     }}
   ]
 }}
@@ -775,7 +829,7 @@ DEF OUTER_SAFETY_WALL Solid {{
     }}
   ]
   contactMaterial "barrier"
-  boundingObject USE OUT_WALL_MESH
+{out_wall_bo_str}
   name "outer_barrier"
 }}
 DEF INNER_SAFETY_WALL Solid {{
@@ -799,7 +853,7 @@ DEF INNER_SAFETY_WALL Solid {{
     }}
   ]
   contactMaterial "barrier"
-  boundingObject USE IN_WALL_MESH
+{in_wall_bo_str}
   name "inner_barrier"
 }}
 DEF START_FINISH_LINE Solid {{
@@ -833,35 +887,16 @@ BmwX5 {{
   sensorsSlotFront []
   sensorsSlotTop [
     VelodynePuck {{
-      translation 0 0 0.05
+      translation 0 0 0.03
       name "lidar"
     }}
-    Camera {{
-      translation 0.72 0 -0.05
-      rotation 0 -1 0 -0.10
+    Astra {{
+      translation 0.65 0 -0.04
+      rotation 0 1 0 0.10
       name "camera"
       fieldOfView 2.4435
       width 940
       height 540
-      children [
-        Pose {{
-          translation -0.04 0 0
-          rotation 0 -1 0 1.5708
-          children [
-            Shape {{
-              appearance PBRAppearance {{
-                baseColor 0.12 0.12 0.15
-                roughness 0.4
-                metalness 0.8
-              }}
-              geometry Cylinder {{
-                height 0.08
-                radius 0.03
-              }}
-            }}
-          ]
-        }}
-      ]
     }}
     Display {{
       name "minimap"
@@ -887,7 +922,7 @@ BmwX5 {{
     print(f"Successfully generated Red Bull Ring world: {output_path}")
 
 if __name__ == "__main__":
-    track_w = 6.0
+    track_w = 9.0
     png_path = "/home/amir/F1-10/maps/redbull_ring.png"
     out_wbt = "/home/amir/F1-10/worlds/redbull_ring.wbt"
     print(f"Generating enhanced Red Bull Ring F1 World ({track_w}m track) with BMW X5 and Grand Prix Scenery...")

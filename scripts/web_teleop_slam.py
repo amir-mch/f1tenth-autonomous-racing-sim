@@ -330,67 +330,77 @@ MOBILE_HTML = """<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   .shell {
-    display: flex; flex-direction: column; height: 100dvh; padding: 10px; gap: 10px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    max-width: 760px; margin: 0 auto; height: 100dvh; padding: 10px 12px 14px; gap: 10px;
   }
   .hud {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 8px 12px; flex-shrink: 0; flex-wrap: wrap;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; flex-shrink: 0; flex-wrap: wrap;
   }
-  .brand { display: flex; align-items: center; gap: 8px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); }
+  .brand { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
   .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
-  .speed-readout { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cyan); }
-  .speed-sub { font-size: 12px; color: var(--muted); margin-left: 4px; }
-  .hud-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .speed-readout { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cyan); }
+  .speed-sub { font-size: 11px; color: var(--muted); margin-left: 4px; }
+  .hud-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .pill-btn {
     border: 1px solid var(--border); background: #1e293b; color: var(--text);
-    border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
   }
   .pill-btn.active { background: var(--cyan); color: #082f49; border-color: var(--cyan); }
   .pill-btn.save { background: rgba(16,185,129,0.18); color: var(--green); border-color: rgba(16,185,129,0.5); }
   .pill-btn.stop { background: var(--red); color: #fff; border-color: var(--red); }
   .drive-deck {
-    flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; min-height: 0;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 14px; margin-top: auto; padding-bottom: 6px;
   }
-  @media (max-width: 640px) and (orientation: portrait) {
-    .drive-deck { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  @media (max-width: 540px) and (orientation: portrait) {
+    .drive-deck { flex-direction: column; align-items: stretch; gap: 12px; }
+  }
+  .steer-cluster {
+    display: flex; flex-direction: column; gap: 8px; flex: 1; max-width: 300px;
   }
   .steer-zone {
-    position: relative; background: var(--panel); border: 2px solid var(--border);
-    border-radius: 18px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+    position: relative; height: 52px; background: var(--panel); border: 1.5px solid var(--border);
+    border-radius: 999px; display: flex; align-items: center; justify-content: center; overflow: hidden;
   }
   .steer-track {
-    width: 82%; height: 14px; border-radius: 999px; background: #0f172a;
+    width: 82%; height: 6px; border-radius: 999px; background: #0f172a;
     border: 1px solid #334155; position: relative; pointer-events: none;
   }
   .steer-center {
-    position: absolute; left: 50%; top: -8px; width: 2px; height: 30px; background: #475569; transform: translateX(-50%);
+    position: absolute; left: 50%; top: -5px; width: 2px; height: 16px; background: #475569; transform: translateX(-50%);
   }
   .steer-thumb {
-    position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; border-radius: 50%;
+    position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; border-radius: 50%;
     background: radial-gradient(circle at 30% 30%, #38bdf8, #0284c7);
-    border: 3px solid #e0f2fe; box-shadow: 0 0 22px rgba(56,189,248,0.45);
+    border: 2px solid #e0f2fe; box-shadow: 0 0 12px rgba(56,189,248,0.45);
     transform: translate(-50%, -50%); pointer-events: none;
   }
-  .zone-caption {
-    position: absolute; top: 10px; left: 14px; font-size: 11px; font-weight: 700;
-    color: var(--muted); letter-spacing: 0.08em; pointer-events: none;
+  .steer-btns {
+    display: flex; gap: 10px; justify-content: center;
   }
+  .steer-btn {
+    width: 76px; height: 46px; border-radius: 12px; border: 1.5px solid var(--border);
+    background: var(--panel); color: var(--cyan); font-size: 18px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .steer-btn.pressed { background: rgba(56,189,248,0.28); border-color: var(--cyan); color: #fff; transform: scale(0.96); }
   .pedals {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%;
+    display: flex; gap: 10px; justify-content: flex-end; flex-shrink: 0;
   }
   .pedal {
-    border-radius: 18px; border: 2px solid var(--border); background: var(--panel);
+    width: 96px; height: 76px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--panel);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 6px; font-weight: 800; font-size: 20px; letter-spacing: 0.05em;
+    gap: 2px; font-weight: 800; font-size: 14px; letter-spacing: 0.04em;
     transition: transform 0.05s ease, background 0.08s ease;
   }
-  .pedal small { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .pedal small { font-size: 9px; font-weight: 600; color: var(--muted); }
   .pedal.brake { border-color: rgba(239,68,68,0.45); color: #fca5a5; }
-  .pedal.brake.pressed { background: rgba(239,68,68,0.32); border-color: var(--red); color: #fff; transform: scale(0.98); }
+  .pedal.brake.pressed { background: rgba(239,68,68,0.32); border-color: var(--red); color: #fff; transform: scale(0.96); }
   .pedal.gas { border-color: rgba(16,185,129,0.45); color: #6ee7b7; }
-  .pedal.gas.pressed { background: rgba(16,185,129,0.32); border-color: var(--green); color: #fff; transform: scale(0.98); }
+  .pedal.gas.pressed { background: rgba(16,185,129,0.32); border-color: var(--green); color: #fff; transform: scale(0.96); }
   .toast {
     position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
     background: #0f172a; border: 1px solid var(--cyan); color: var(--text);
@@ -419,20 +429,25 @@ MOBILE_HTML = """<!DOCTYPE html>
   </div>
 
   <div class="drive-deck">
-    <div id="steerZone" class="steer-zone">
-      <div class="zone-caption">STEER &nbsp; &larr; / &rarr;</div>
-      <div class="steer-track"><div class="steer-center"></div></div>
-      <div id="steerThumb" class="steer-thumb"></div>
+    <div class="steer-cluster">
+      <div id="steerZone" class="steer-zone">
+        <div class="steer-track"><div class="steer-center"></div></div>
+        <div id="steerThumb" class="steer-thumb"></div>
+      </div>
+      <div class="steer-btns">
+        <div id="btnLeft" class="steer-btn">&larr;</div>
+        <div id="btnRight" class="steer-btn">&rarr;</div>
+      </div>
     </div>
 
     <div class="pedals">
       <div id="brakePedal" class="pedal brake">
         <span>BRAKE</span>
-        <small>HOLD FOR REV</small>
+        <small>REV</small>
       </div>
       <div id="gasPedal" class="pedal gas">
         <span>GAS</span>
-        <small>HOLD TO DRIVE</small>
+        <small>DRIVE</small>
       </div>
     </div>
   </div>
@@ -545,6 +560,30 @@ MOBILE_HTML = """<!DOCTYPE html>
   });
   steerZone.addEventListener('pointerup', (e) => { if (e.pointerId === steerPtr) resetSteer(); });
   steerZone.addEventListener('pointercancel', (e) => { if (e.pointerId === steerPtr) resetSteer(); });
+
+  function bindSteerButton(elId, dir) {
+    const el = document.getElementById(elId);
+    const activeIds = new Set();
+    const setBtn = (on) => {
+      el.classList.toggle('pressed', on);
+      steerNorm = on ? dir : 0.0;
+      steerThumb.style.left = (50 - steerNorm * 38) + '%';
+      sendControl();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      activeIds.add(e.pointerId);
+      el.setPointerCapture(e.pointerId);
+      setBtn(true);
+    });
+    const release = (e) => {
+      if (activeIds.delete(e.pointerId) && activeIds.size === 0) setBtn(false);
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+  }
+  bindSteerButton('btnLeft', 1.0);
+  bindSteerButton('btnRight', -1.0);
 
   function emergencyStop() {
     gasHeld = false;

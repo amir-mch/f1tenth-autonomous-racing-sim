@@ -42,8 +42,8 @@ bridge:
     scan_beams: 1080
 
     # map parameters
-    map_path: '/home/amir/F1-10/maps/redbull_ring'
-    map_img_ext: '.png'
+    map_path: '/home/amir/F1-10/tracks/mtl/mtl'
+    map_img_ext: '.pgm'
 
     # opponent parameters
     num_agent: 1

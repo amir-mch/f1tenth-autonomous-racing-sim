@@ -116,7 +116,7 @@ class GymBridge(Node):
         scan_beams = self.get_parameter('scan_beams').value
         self.angle_min = -scan_fov / 2.
         self.angle_max = scan_fov / 2.
-        self.angle_inc = scan_fov / scan_beams
+        self.angle_inc = scan_fov / max(scan_beams - 1, 1)
         self.ego_namespace = self.get_parameter('ego_namespace').value
         ego_odom_topic = self.ego_namespace + '/' + self.get_parameter('ego_odom_topic').value
         self.scan_distance_to_base_link = self.get_parameter('scan_distance_to_base_link').value
@@ -150,6 +150,7 @@ class GymBridge(Node):
         # sim physical step timer
         self.drive_timer = self.create_timer(0.01, self.drive_timer_callback)
         # topic publishing timer
+        self._pub_tick = 0
         self.timer = self.create_timer(0.004, self.timer_callback)
 
         # transform broadcaster
@@ -202,8 +203,8 @@ class GymBridge(Node):
         self.latest_vision_msg = msg.data
 
     def drive_callback(self, drive_msg):
-        self.ego_requested_speed = drive_msg.drive.speed
-        self.ego_steer = drive_msg.drive.steering_angle
+        self.ego_requested_speed = max(-3.0, min(12.0, float(drive_msg.drive.speed)))
+        self.ego_steer = max(-0.4189, min(0.4189, float(drive_msg.drive.steering_angle)))
         self.ego_drive_published = True
 
     def opp_drive_callback(self, drive_msg):
@@ -259,7 +260,24 @@ class GymBridge(Node):
         self._update_sim_state()
 
     def timer_callback(self):
-        ts = self.get_clock().now().to_msg()
+        self._pub_tick += 1
+        if self.slam_mode:
+            if self._pub_tick % 5 != 0:
+                return
+            ts = self.get_clock().now().to_msg()
+            # Publish odom & TF first (50 Hz) so slam_toolbox always has transforms ready
+            self._publish_odom(ts)
+            self._publish_transforms(ts)
+            self._publish_laser_transforms(ts)
+            self._publish_wheel_transforms(ts)
+            if self._pub_tick % 20 != 0:
+                return
+        else:
+            ts = self.get_clock().now().to_msg()
+            self._publish_odom(ts)
+            self._publish_transforms(ts)
+            self._publish_laser_transforms(ts)
+            self._publish_wheel_transforms(ts)
 
         # pub scans
         scan = LaserScan()
@@ -284,12 +302,6 @@ class GymBridge(Node):
             opp_scan.range_max = 30.
             opp_scan.ranges = self.opp_scan
             self.opp_scan_pub.publish(opp_scan)
-
-        # pub tf
-        self._publish_odom(ts)
-        self._publish_transforms(ts)
-        self._publish_laser_transforms(ts)
-        self._publish_wheel_transforms(ts)
 
     def _update_sim_state(self):
         self.ego_scan = list(self.obs['scans'][0])
